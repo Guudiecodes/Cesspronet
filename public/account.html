@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05060b">
+<meta name="theme-color" content="#070c19">
 <meta name="robots" content="noindex">
 <title>My account · CessproNet</title>
 <link rel="stylesheet" href="/account.css">
@@ -85,14 +85,18 @@
 
   function drawProfile() {
     sel("tab-prof"); view.textContent = "";
+    var lodgeSel = el("select", { id: "p-lodge", style: "width:100%;padding:12px" });
+    fetch("/api?action=getLodges").then(function (r) { return r.json(); }).then(function (d) {
+      (d.lodges || []).forEach(function (x) { var o = document.createElement("option"); o.value = x.id; o.textContent = x.name; if (x.id === (ME.lodge_id || "main")) o.selected = true; lodgeSel.appendChild(o); });
+    }).catch(function () {});
     var f = el("form", { className: "card", noValidate: true },
       el("h2", {}, "Your details"),
-      field("p-name", "Full name", "text", ME.name, "name"), field("p-phone", "Phone", "tel", ME.phone, "tel"),
+      field("p-name", "Full name", "text", ME.name, "name"), field("p-phone", "Phone", "tel", ME.phone, "tel"), el("label", { htmlFor: "p-lodge" }, "Lodge"), lodgeSel, field("p-room", "Room / flat (optional)", "text", ME.room || "", "off"),
       el("label", {}, "Email"), el("p", { className: "mut", style: "margin:4px 0" }, ME.email),
       el("button", { className: "btn", type: "submit" }, "Save details"), msgEl());
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      SX.post("updateProfile", { token: SX.token(), name: $("p-name").value, phone: $("p-phone").value }).then(function (r) {
+      SX.post("updateProfile", { token: SX.token(), name: $("p-name").value, phone: $("p-phone").value, lodge_id: lodgeSel.value, room: $("p-room").value }).then(function (r) {
         if (!r.ok) return setMsg(r.message, "err");
         ME = r.user; SX.save(SX.token(), ME); head(); setMsg("Saved.", "ok");
       });

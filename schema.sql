@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS plans (
   rate_limit         TEXT NOT NULL DEFAULT '2M/5M',  -- upload/download as RouterOS rate-limit
   shared_users       INTEGER NOT NULL DEFAULT 1,
   is_featured_on_login INTEGER NOT NULL DEFAULT 1,
-  active             INTEGER NOT NULL DEFAULT 1
+  active             INTEGER NOT NULL DEFAULT 1,
+  lodge_id           TEXT NOT NULL DEFAULT 'main'   -- which lodge (router) sells this plan
 );
 
 CREATE TABLE IF NOT EXISTS accounts (
@@ -133,3 +134,9 @@ CREATE TABLE IF NOT EXISTS sessions (tok_hash TEXT PRIMARY KEY, user_id TEXT NOT
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS user_links (user_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (kind, ref));
 CREATE INDEX IF NOT EXISTS idx_links_user ON user_links(user_id, created_at);
+
+-- Lodges: one lodge = one router, its own plans, code stock, contacts and customers.
+-- (The Worker also creates/upgrades this on first use, so live databases need no manual migration.)
+CREATE TABLE IF NOT EXISTS lodges (id TEXT PRIMARY KEY, name TEXT NOT NULL, router_token TEXT NOT NULL DEFAULT '', support_phone TEXT NOT NULL DEFAULT '', whatsapp_phone TEXT NOT NULL DEFAULT '', bank_details TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+INSERT OR IGNORE INTO lodges(id,name,created_at) VALUES('main','Main lodge',datetime('now'));
+-- users also get: lodge_id TEXT NOT NULL DEFAULT 'main', room TEXT NOT NULL DEFAULT ''  (added automatically by the Worker)

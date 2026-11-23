@@ -1,5 +1,5 @@
 {
-  "name": "sornix-wifi",
+  "name": "cesspro-wifi",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
@@ -10,6 +10,6 @@
   "license": "ISC",
   "description": "",
   "devDependencies": {
-    "wrangler": "^4.86.0"
+    "wrangler": "^4.166.0"
   }
 }

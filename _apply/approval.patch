@@ -1,0 +1,315 @@
+diff --git a/public/account.html b/public/account.html
+index c409bed..d084f49 100644
+--- a/public/account.html
++++ b/public/account.html
+@@ -83,40 +83,77 @@
+ 
+   function field(id, label, type, val, ac) { return [el("label", { htmlFor: id }, label), el("div", { className: "fld" }, el("input", { id: id, type: type || "text", value: val || "", autocomplete: ac || "off", style: "padding-left:12px" }))]; }
+ 
++  var RS = { pending: ["Waiting for staff", "warn"], approved: ["Approved", "ok"], rejected: ["Declined", "err"] };
++  var LBL = { name: "Name", phone: "Phone", lodge_id: "Lodge", room: "Room" };
++  function reqList() {
++    var list = DATA.requests || [];
++    if (!list.length) return null;
++    var ul = el("ul", { className: "list" });
++    list.forEach(function (q) {
++      var st = RS[q.status] || [q.status, ""], parts = Object.keys(q.changes || {}).map(function (k) { return LBL[k] + ": " + (q.changes[k].from || "-") + " \u2192 " + (q.changes[k].to || "-"); });
++      if (q.password) parts.push("Password change");
++      ul.append(el("li", { className: "item" },
++        el("div", { className: "row" }, el("b", {}, "Request " + q.id), el("span", { className: "pill " + st[1] }, st[0])),
++        el("div", { className: "mut" }, parts.join(" \u00B7 ")),
++        el("div", { className: "mut" }, "Sent " + when(q.created_at) + (q.decided_at ? " \u00B7 Decided " + when(q.decided_at) : "")),
++        q.note ? el("div", {}, "Staff note: " + q.note) : null,
++        q.status === "pending" ? el("button", { type: "button", className: "btn alt sm", on: { click: function () { SX.post("cancelChange", { token: SX.token(), id: q.id }).then(function () { refresh(drawProfile); }); } } }, "Cancel request") : null));
++    });
++    return ul;
++  }
++  function refresh(then) { SX.post("accountMe", { token: SX.token() }).then(function (r) { if (r.ok) { ME = r.user; DATA = r; SX.save(SX.token(), ME); head(); } then(); }); }
++  function pendingNow() { return (DATA.requests || []).some(function (q) { return q.status === "pending"; }); }
++  function ro(label, val) { return el("div", { className: "row", style: "padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)" }, el("span", { className: "mut" }, label), el("b", {}, val || "-")); }
++
+   function drawProfile() {
+     sel("tab-prof"); view.textContent = "";
++    var lodgeName = (DATA.lodge && DATA.lodge.name) || ME.lodge_id || "-";
++    view.append(el("div", { className: "card" }, el("h2", {}, "Your registered details"),
++      ro("Full name", ME.name), ro("Phone", ME.phone), ro("Lodge", lodgeName), ro("Room / flat", ME.room), ro("Email", ME.email),
++      el("p", { className: "hint" }, "These details are locked to protect your account. To change any of them, send a request below. Staff review it and the change applies only after approval.")));
+     var lodgeSel = el("select", { id: "p-lodge", style: "width:100%;padding:12px" });
+     fetch("/api?action=getLodges").then(function (r) { return r.json(); }).then(function (d) {
+       (d.lodges || []).forEach(function (x) { var o = document.createElement("option"); o.value = x.id; o.textContent = x.name; if (x.id === (ME.lodge_id || "main")) o.selected = true; lodgeSel.appendChild(o); });
+     }).catch(function () {});
+-    var f = el("form", { className: "card", noValidate: true },
+-      el("h2", {}, "Your details"),
+-      field("p-name", "Full name", "text", ME.name, "name"), field("p-phone", "Phone", "tel", ME.phone, "tel"), el("label", { htmlFor: "p-lodge" }, "Lodge"), lodgeSel, field("p-room", "Room / flat (optional)", "text", ME.room || "", "off"),
+-      el("label", {}, "Email"), el("p", { className: "mut", style: "margin:4px 0" }, ME.email),
+-      el("button", { className: "btn", type: "submit" }, "Save details"), msgEl());
+-    f.addEventListener("submit", function (e) {
+-      e.preventDefault();
+-      SX.post("updateProfile", { token: SX.token(), name: $("p-name").value, phone: $("p-phone").value, lodge_id: lodgeSel.value, room: $("p-room").value }).then(function (r) {
+-        if (!r.ok) return setMsg(r.message, "err");
+-        ME = r.user; SX.save(SX.token(), ME); head(); setMsg("Saved.", "ok");
++    if (pendingNow()) {
++      view.append(el("div", { className: "card" }, el("h2", {}, "Request in progress"), el("p", { className: "mut" }, "You have a change request waiting for staff. You can send another once it is decided.")));
++    } else {
++      var f = el("form", { className: "card", noValidate: true },
++        el("h2", {}, "Request a change"),
++        el("p", { className: "mut" }, "Edit only what needs to change."),
++        field("p-name", "Full name", "text", ME.name, "name"), field("p-phone", "Phone", "tel", ME.phone, "tel"),
++        el("label", { htmlFor: "p-lodge" }, "Lodge"), lodgeSel, field("p-room", "Room / flat", "text", ME.room || "", "off"),
++        el("button", { className: "btn", type: "submit" }, "Send request to staff"), msgEl());
++      f.addEventListener("submit", function (e) {
++        e.preventDefault();
++        SX.post("requestChange", { token: SX.token(), name: $("p-name").value, phone: $("p-phone").value, lodge_id: lodgeSel.value, room: $("p-room").value }).then(function (r) {
++          if (!r.ok) return setMsg(r.message, "err");
++          refresh(drawProfile);
++        });
+       });
+-    });
+-    view.append(f);
++      view.append(f);
++    }
++    var rl = reqList();
++    if (rl) { view.append(el("h2", { style: "margin-top:22px" }, "Your requests"), rl); }
+   }
+ 
+   function drawSecurity() {
+     sel("tab-sec"); view.textContent = "";
++    if (pendingNow()) {
++      view.append(el("div", { className: "card" }, el("h2", {}, "Request in progress"), el("p", { className: "mut" }, "A change request is already waiting for staff. See it under Profile.")));
++      return;
++    }
+     var f = el("form", { className: "card", noValidate: true },
+-      el("h2", {}, "Change password"),
++      el("h2", {}, "Request a password change"),
+       field("s-cur", "Current password", "password", "", "current-password"), field("s-new", "New password (8 or more characters)", "password", "", "new-password"),
+-      el("button", { className: "btn", type: "submit" }, "Change password"), msgEl(),
+-      el("p", { className: "hint" }, "Changing your password signs you out on your other devices."));
++      el("button", { className: "btn", type: "submit" }, "Send request to staff"), msgEl(),
++      el("p", { className: "hint" }, "Your password changes only after staff approve. You are signed out on every device when it is approved. Forgot your password? Use Forgot password on the sign-in page."));
+     f.addEventListener("submit", function (e) {
+       e.preventDefault();
+       if ($("s-new").value.length < 8) return setMsg("Choose a password of at least 8 characters.", "err");
+-      SX.post("setPassword", { token: SX.token(), current: $("s-cur").value, password: $("s-new").value }).then(function (r) {
++      SX.post("requestChange", { token: SX.token(), current: $("s-cur").value, password: $("s-new").value }).then(function (r) {
+         if (!r.ok) return setMsg(r.message, "err");
+-        $("s-cur").value = $("s-new").value = ""; setMsg("Password changed.", "ok");
++        refresh(drawProfile);
+       });
+     });
+     view.append(f);
+diff --git a/public/admin.html b/public/admin.html
+index 49d42e9..c27baf3 100644
+--- a/public/admin.html
++++ b/public/admin.html
+@@ -147,14 +147,14 @@ function loginView(){var em=h("input",{type:"email",placeholder:"Admin email",au
+ var IC={lodges:"M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5M9 11h.01M15 11h.01",dash:"M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10",sessions:"M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M21 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8",
+  router:"M4 14h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM7 17.5h.01M11 17.5h.01M8 10a6 6 0 0 1 8 0M5.5 7a10 10 0 0 1 13 0",
+  wifi:"M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01",wl:"M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4",
+- customers:"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
++ changes:"M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",customers:"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+  orders:"M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0",vouchers:"M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14",
+  plans:"M4 6h16M4 12h16M4 18h10",stock:"M21 8l-9-5-9 5 9 5zM3 8v8l9 5 9-5V8M12 13v8",gateways:"M2 7h20v12H2zM2 11h20M6 16h3",settings:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  banners:"M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M8.5 9.5h.01",log:"M12 8v4l3 2M21 12a9 9 0 1 1-3-6.7M21 4v5h-5",menu:"M4 6h16M4 12h16M4 18h16",panel:"M3 4h18v16H3zM9 4v16",out:"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"};
+ var svg=function(k){var s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");var p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",IC[k]||"");s.append(p);return s};
+ var NAV=[["Overview",[["dash","Dashboard","Live numbers and customer follow-up list"],["sessions","Active users","Everyone logged into the hotspot right now"]]],
+  ["Network",[["lodges","Lodges","Each lodge has its own router, plans, codes and customers"],["router","Router setup","Connect your MikroTik, check the sync and fix problems"]]],
+- ["Sales",[["orders","Orders","Approve bank transfers and manage customer access"],["customers","Customers","People with an account, and whether an account is needed to buy"],["vouchers","Vouchers","Generate, print and track voucher PINs"],["plans","Plans","Prices, speeds and validity"],["stock","Code stock","Pre-bought codes sold through the buy-code page"]]],
++ ["Sales",[["orders","Orders","Approve bank transfers and manage customer access"],["customers","Customers","People with an account, and whether an account is needed to buy"],["changes","Change requests","Approve or decline customer detail and password changes"],["vouchers","Vouchers","Generate, print and track voucher PINs"],["plans","Plans","Prices, speeds and validity"],["stock","Code stock","Pre-bought codes sold through the buy-code page"]]],
+  ["Settings",[["gateways","Payments","Paystack, Flutterwave, webhooks and SMS"],["settings","Branding and bank","Site name, logo, support numbers, bank details"]]],
+  ["System",[["log","Activity log","Every admin action and automatic approval"]]]],P={};
+ var META={};NAV.forEach(function(g){g[1].forEach(function(i){META[i[0]]=i})});
+@@ -463,6 +463,21 @@ P.customers=function(){var box=h("div",{},h("p",{className:"muted"},"Loading cus
+     si,r.users.length?table(["Name","Email","Phone","Lodge","Room","Purchases","Last sign-in",""],rows):h("p",{className:"muted"},term?"No accounts match that search.":"No accounts yet. They appear here when customers sign up.")))};
+  draw();return box};
+ 
++P.changes=function(){var box=h("div",{},h("p",{className:"muted"},"Loading requests…")),mode="pending";
++ var LB={name:"Name",phone:"Phone",lodge_id:"Lodge",room:"Room"};
++ var draw=async function(){var r=await api("adminChanges",{status:mode});if(!r.ok){box.textContent=r.message||"Could not load requests.";return}
++  var decide=async function(q,dec){var note="";if(dec==="reject"){note=prompt("Reason for declining (shown to the customer):","")||""}else if(!confirm("Approve this change for "+q.email+"?"))return;
++   var x=await api("adminChangeDecide",{id:q.id,decision:dec,note:note});if(x.ok){flash(dec==="approve"?"Approved and applied":"Declined");draw()}else flash(x.message||"Failed",1)};
++  var rows=r.requests.map(function(q){var ch=Object.keys(q.changes).map(function(k){return LB[k]+": "+(q.changes[k].from||"-")+" → "+(q.changes[k].to||"-")});if(q.password)ch.push("Password change");
++   return h("tr",{},h("td",{},(q.name||"-")+" ("+q.email+")"),h("td",{},ch.join("; ")),h("td",{},String(q.created_at).slice(0,16).replace("T"," ")),
++    h("td",{},q.status==="pending"?"Pending":q.status==="approved"?"Approved":"Declined"),
++    h("td",{},q.status==="pending"?h("span",{},btn("Approve",function(){decide(q,"approve")}),btn("Decline",function(){decide(q,"reject")},1)):(q.decided_by||"")))});
++  var tabs=h("div",{},btn("Pending ("+r.pending+")",function(){mode="pending";draw()},mode!=="pending"),btn("History",function(){mode="all";draw()},mode!=="all"));
++  box.textContent="";
++  box.append(h("div",{className:"card"},h("h2",{},"Change requests"),h("p",{className:"muted"},"Customers cannot edit their name, phone, lodge, room or password. They send a request and the change applies only when you approve it."),tabs,
++   r.requests.length?table(["Customer","Requested change","Sent","Status",""],rows):h("p",{className:"muted"},mode==="pending"?"No requests waiting.":"No requests yet.")))};
++ draw();return box};
++
+ // ---------------- Lodges ----------------
+ function lodgeName(id){var l=(D.lodges||[]).filter(function(x){return x.id===(id||"main")})[0];return l?l.name:(id||"Main")}
+ P.lodges=function(){var L=D.lodges||[],e=ed&&ed.__lodge?ed:null,f={};
+diff --git a/src/accounts.js b/src/accounts.js
+index 1428310..b1d6ea2 100644
+--- a/src/accounts.js
++++ b/src/accounts.js
+@@ -24,7 +24,10 @@ export async function ensureAccounts(db) {
+     db.prepare("CREATE TABLE IF NOT EXISTS sessions (tok_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, role TEXT NOT NULL, via TEXT NOT NULL DEFAULT 'password', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"),
+     db.prepare("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)"),
+     db.prepare("CREATE TABLE IF NOT EXISTS user_links (user_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (kind, ref))"),
+-    db.prepare("CREATE INDEX IF NOT EXISTS idx_links_user ON user_links(user_id, created_at)")
++    db.prepare("CREATE INDEX IF NOT EXISTS idx_links_user ON user_links(user_id, created_at)"),
++    db.prepare("CREATE TABLE IF NOT EXISTS change_requests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, email TEXT NOT NULL, changes TEXT NOT NULL DEFAULT '{}', new_pass_hash TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', admin_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, decided_at TEXT, decided_by TEXT)"),
++    db.prepare("CREATE INDEX IF NOT EXISTS idx_chg_user ON change_requests(user_id, created_at)"),
++    db.prepare("CREATE INDEX IF NOT EXISTS idx_chg_status ON change_requests(status, created_at)")
+   ]);
+   for (const [col, def] of [["lodge_id", "TEXT NOT NULL DEFAULT 'main'"], ["room", "TEXT NOT NULL DEFAULT ''"]]) {
+     const cols = (await db.prepare("PRAGMA table_info(users)").all()).results || [];
+@@ -150,8 +153,10 @@ export async function accountRoute(action, ctx) {
+     case "resetPassword": return await resetPassword(lib, db, env, b);
+     case "signOut": return await signOut(lib, db, env, b);
+     case "accountMe": return await accountMe(lib, db, env, b);
+-    case "updateProfile": return await updateProfile(lib, db, env, b);
+-    case "setPassword": return await setPassword(lib, db, env, b);
++    case "updateProfile": case "setPassword":
++      return lib.err("approval_required", "Account details and passwords can only be changed after staff approve a request. Send a change request from your account page.");
++    case "requestChange": return await requestChange(lib, db, env, b);
++    case "cancelChange": return await cancelChange(lib, db, b);
+   }
+   return null;
+ }
+@@ -267,37 +272,102 @@ async function accountMe(lib, db, env, b) {
+     } catch (e) { codes = []; }
+   }
+   const lodge = await lib.one(db, "SELECT id,name FROM lodges WHERE id=?1", me.lodge_id || "main");
+-  return lib.json({ ok: true, user: pubUser(me), orders, codes, lodge });
++  let requests = [];
++  if (me.role === "customer") requests = (await lib.q(db, "SELECT id,changes,new_pass_hash,status,admin_note,created_at,decided_at FROM change_requests WHERE user_id=?1 ORDER BY created_at DESC LIMIT 10", me.id)).map(r => ({ id: r.id, changes: safeJson(r.changes), password: !!r.new_pass_hash, status: r.status, note: r.admin_note, created_at: r.created_at, decided_at: r.decided_at }));
++  return lib.json({ ok: true, user: pubUser(me), orders, codes, lodge, requests });
+ }
+ 
+-async function updateProfile(lib, db, env, b) {
++const safeJson = t => { try { return JSON.parse(t || "{}"); } catch (e) { return {}; } };
++
++// Customers cannot edit their own credentials. They send a request; staff approve or reject it in admin.
++async function requestChange(lib, db, env, b) {
+   const me = b.__user;
+-  if (!me) return lib.err("unauthorized", "Your session has ended. Sign in again.");
+-  const name = cleanName(b.name), phone = cleanPhone(b.phone);
+-  if (!name) return lib.err("invalid_name", "Enter your name.");
+-  if (phone && !/^\+?\d{7,15}$/.test(phone)) return lib.err("invalid_phone", "That phone number does not look right. Use digits only, or leave it empty.");
+-  let lodgeId = me.lodge_id || "main";
++  if (!me || me.role !== "customer") return lib.err("unauthorized", "Your session has ended. Sign in again.");
++  const pending = await lib.one(db, "SELECT id FROM change_requests WHERE user_id=?1 AND status='pending'", me.id);
++  if (pending) return lib.err("request_pending", "You already have a request waiting for staff. Wait for the decision, or cancel it first.");
++  const changes = {};
++  if (b.name !== undefined) {
++    const v = cleanName(b.name);
++    if (!v) return lib.err("invalid_name", "Enter your full name.");
++    if (v !== (me.name || "")) changes.name = { from: me.name || "", to: v };
++  }
++  if (b.phone !== undefined) {
++    const v = cleanPhone(b.phone);
++    if (v && !/^\+?\d{7,15}$/.test(v)) return lib.err("invalid_phone", "That phone number does not look right. Use digits only.");
++    if (v !== (me.phone || "")) changes.phone = { from: me.phone || "", to: v };
++  }
+   if (b.lodge_id !== undefined && String(b.lodge_id).trim()) {
+-    const lg = await lib.one(db, "SELECT id FROM lodges WHERE id=?1 AND active=1", String(b.lodge_id).trim().toLowerCase());
++    const lg = await lib.one(db, "SELECT id,name FROM lodges WHERE id=?1 AND active=1", String(b.lodge_id).trim().toLowerCase());
+     if (!lg) return lib.err("invalid_lodge", "That lodge is not available. Choose your lodge from the list.");
+-    lodgeId = lg.id;
++    if (lg.id !== (me.lodge_id || "main")) {
++      const old = await lib.one(db, "SELECT name FROM lodges WHERE id=?1", me.lodge_id || "main");
++      changes.lodge_id = { from: (old && old.name) || me.lodge_id || "main", to: lg.name, id: lg.id };
++    }
+   }
+-  const room = b.room !== undefined ? cleanRoom(b.room) : (me.room || "");
+-  await lib.run(db, "UPDATE users SET name=?1,phone=?2,lodge_id=?4,room=?5 WHERE id=?3", name, phone, me.id, lodgeId, room);
+-  return lib.json({ ok: true, user: pubUser({ ...me, name, phone, lodge_id: lodgeId, room }) });
++  if (b.room !== undefined) {
++    const v = cleanRoom(b.room);
++    if (v !== (me.room || "")) changes.room = { from: me.room || "", to: v };
++  }
++  let passHash = "";
++  if (b.password) {
++    const pw = String(b.password);
++    if (pw.length < 8 || pw.length > 72) return lib.err("invalid_password", "Choose a password of 8 to 72 characters.");
++    const u = await lib.one(db, "SELECT pass_hash FROM users WHERE id=?1", me.id);
++    if (u && u.pass_hash && !(await checkPassword(lib, String(b.current || ""), u.pass_hash))) return lib.err("invalid_credentials", "Your current password is not right.");
++    passHash = await hashPassword(pw);   // only the hash is stored, never the password
++  }
++  if (!Object.keys(changes).length && !passHash) return lib.err("no_change", "Nothing is different from your current details.");
++  const id = "CR" + lib.randHex(5).toUpperCase();
++  await lib.run(db, "INSERT INTO change_requests(id,user_id,email,changes,new_pass_hash,status,created_at) VALUES(?1,?2,?3,?4,?5,'pending',?6)", id, me.id, me.email, JSON.stringify(changes), passHash, lib.nowIso());
++  await lib.audit(db, me.email, "change_requested", id + " " + Object.keys(changes).concat(passHash ? ["password"] : []).join(","));
++  lib.notify(env, "\u{1F4DD} Change request " + id + " from " + (me.name || me.email) + ": " + Object.keys(changes).concat(passHash ? ["password"] : []).join(", ") + ". Review it in admin \u2192 Change requests.");
++  return lib.json({ ok: true, id });
+ }
+ 
+-async function setPassword(lib, db, env, b) {
++async function cancelChange(lib, db, b) {
+   const me = b.__user;
+   if (!me) return lib.err("unauthorized", "Your session has ended. Sign in again.");
+-  const pw = String(b.password || "");
+-  if (pw.length < 8 || pw.length > 72) return lib.err("invalid_password", "Choose a password of 8 to 72 characters.");
+-  const u = await lib.one(db, "SELECT pass_hash FROM users WHERE id=?1", me.id);
+-  if (u && u.pass_hash && !(await checkPassword(lib, String(b.current || ""), u.pass_hash))) return lib.err("invalid_credentials", "Your current password is not right.");
+-  await lib.run(db, "UPDATE users SET pass_hash=?1 WHERE id=?2", await hashPassword(pw), me.id);
+-  const keep = await tokenHash(lib, env, String(b.token));
+-  await lib.run(db, "DELETE FROM sessions WHERE user_id=?1 AND tok_hash!=?2", me.id, keep);   // other devices are signed out
+-  await lib.audit(db, me.email, "setPassword", me.role);
++  await lib.run(db, "DELETE FROM change_requests WHERE id=?1 AND user_id=?2 AND status='pending'", String(b.id || ""), me.id);
++  return lib.json({ ok: true });
++}
++
++// ------------------------------------------------------------------ admin: change requests
++export async function adminChanges(lib, db, b) {
++  await ensureAccounts(db);
++  const st = b.status === "all" ? "" : (b.status || "pending");
++  const rows = await lib.q(db, "SELECT c.id,c.user_id,c.email,c.changes,c.new_pass_hash,c.status,c.admin_note,c.created_at,c.decided_at,c.decided_by,u.name,u.phone FROM change_requests c LEFT JOIN users u ON u.id=c.user_id " + (st ? "WHERE c.status=?1 " : "WHERE ?1='' ") + "ORDER BY c.created_at DESC LIMIT 200", st);
++  const pending = (await lib.one(db, "SELECT COUNT(*) c FROM change_requests WHERE status='pending'")).c;
++  return lib.json({ ok: true, pending, requests: rows.map(r => ({ id: r.id, email: r.email, name: r.name || "", phone: r.phone || "", changes: safeJson(r.changes), password: !!r.new_pass_hash, status: r.status, note: r.admin_note, created_at: r.created_at, decided_at: r.decided_at, decided_by: r.decided_by })) });
++}
++export async function adminChangeDecide(lib, db, b, who) {
++  await ensureAccounts(db);
++  const r = await lib.one(db, "SELECT * FROM change_requests WHERE id=?1", String(b.id || ""));
++  if (!r) return lib.err("not_found", "That request no longer exists.");
++  if (r.status !== "pending") return lib.err("already_done", "That request was already " + r.status + ".");
++  const note = String(b.note || "").trim().slice(0, 200);
++  if (b.decision === "reject") {
++    await lib.run(db, "UPDATE change_requests SET status='rejected',admin_note=?1,decided_at=?2,decided_by=?3,new_pass_hash='' WHERE id=?4", note, lib.nowIso(), who, r.id);
++    await lib.audit(db, who, "change_rejected", r.email + " " + r.id);
++    return lib.json({ ok: true });
++  }
++  if (b.decision !== "approve") return lib.err("bad_op");
++  const u = await lib.one(db, "SELECT id,role FROM users WHERE id=?1", r.user_id);
++  if (!u) return lib.err("not_found", "That account no longer exists.");
++  const c = safeJson(r.changes), sets = [], vals = [];
++  const add = (col, v) => { vals.push(v); sets.push(col + "=?" + vals.length); };
++  if (c.name) add("name", cleanName(c.name.to));
++  if (c.phone) add("phone", cleanPhone(c.phone.to));
++  if (c.room) add("room", cleanRoom(c.room.to));
++  if (c.lodge_id) {
++    const lg = await lib.one(db, "SELECT id FROM lodges WHERE id=?1 AND active=1", c.lodge_id.id);
++    if (!lg) return lib.err("invalid_lodge", "The lodge they asked for is no longer available. Reject this request.");
++    add("lodge_id", lg.id);
++  }
++  if (r.new_pass_hash) add("pass_hash", r.new_pass_hash);
++  if (sets.length) { vals.push(u.id); await lib.run(db, "UPDATE users SET " + sets.join(",") + " WHERE id=?" + vals.length, ...vals); }
++  if (r.new_pass_hash) await lib.run(db, "DELETE FROM sessions WHERE user_id=?1", u.id);   // password changed: sign out every device
++  await lib.run(db, "UPDATE change_requests SET status='approved',admin_note=?1,decided_at=?2,decided_by=?3,new_pass_hash='' WHERE id=?4", note, lib.nowIso(), who, r.id);
++  await lib.audit(db, who, "change_approved", r.email + " " + r.id);
+   return lib.json({ ok: true });
+ }
+ 
+diff --git a/src/worker.js b/src/worker.js
+index d66af6d..4282fd0 100644
+--- a/src/worker.js
++++ b/src/worker.js
+@@ -1,5 +1,5 @@
+ import { routerAdmin, routerSetup } from "./router-admin.js";
+-import { accountRoute, attachUser, sessionUser, accountRequired, linkOrder, linkStockSale, adminCustomers, adminCustomerOp, ensureAccounts } from "./accounts.js";
++import { accountRoute, attachUser, sessionUser, accountRequired, linkOrder, linkStockSale, adminCustomers, adminCustomerOp, adminChanges, adminChangeDecide, ensureAccounts } from "./accounts.js";
+ 
+ /**
+  * CessproNet WiFi - Cloudflare Worker (free plan) + D1 (free plan)
+@@ -1431,6 +1431,8 @@ export default {
+               case "saveLodge": return await actSaveLodge(env.DB, env, b, who);
+               case "adminCustomers": return await adminCustomers(ACCT_LIB, env.DB, b);
+               case "adminCustomerOp": return await adminCustomerOp(ACCT_LIB, env.DB, b, who);
++              case "adminChanges": return await adminChanges(ACCT_LIB, env.DB, b);
++              case "adminChangeDecide": return await adminChangeDecide(ACCT_LIB, env.DB, b, who);
+             }
+             return err("unknown_action", "Unknown admin action '" + action + "'. Hard-refresh the admin page (Ctrl+Shift+R) - it may be an old cached version.");
+           }

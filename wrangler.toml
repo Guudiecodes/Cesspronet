@@ -11,9 +11,10 @@ compatibility_date = "2025-09-01"
 directory = "public"
 binding = "ASSETS"
 html_handling = "none"   # keep exact /admin.html and /verify.html URLs (router pages link to them)
+run_worker_first = true  # every page goes through the Worker so security headers apply to all of them
 
 # D1 database (free: 5 GB storage, 5M reads/day, 100K writes/day)
-# Create it with:  npx wrangler d1 create sornix-wifi
+# Create it with:  npx wrangler d1 create cesspro-wifi
 # then paste the printed database_id below.
 [[d1_databases]]
 binding = "DB"
@@ -30,7 +31,7 @@ MAIL_FROM = "CessproNet WiFi <noreply@cesspro-wifi.cesspronet-wifi.workers.dev>"
 # SECRETS (set with `npx wrangler secret put NAME`, never store here):
 #   ROUTER_TOKEN        shared secret the Groove router uses for /router/sync (32+ random chars)
 #   OTP_SALT            random string 16+ chars, used to hash OTPs and derive account password encryption key
-#   ADMIN_EMAILS        comma separated admin emails, e.g. sornixglobal@gmail.com
+#   ADMIN_EMAILS        comma separated admin emails, e.g. admin@example.com
 #   RESEND_API_KEY      optional - free tier (100 mails/day) delivers admin OTP codes by email
 #   TELEGRAM_BOT_TOKEN  optional - fallback OTP delivery via Telegram bot
 #   TELEGRAM_CHAT_ID    optional - chat id that receives OTP codes

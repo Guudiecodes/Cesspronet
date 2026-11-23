@@ -26,6 +26,10 @@ export async function ensureAccounts(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS user_links (user_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (kind, ref))"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_links_user ON user_links(user_id, created_at)")
   ]);
+  for (const [col, def] of [["lodge_id", "TEXT NOT NULL DEFAULT 'main'"], ["room", "TEXT NOT NULL DEFAULT ''"]]) {
+    const cols = (await db.prepare("PRAGMA table_info(users)").all()).results || [];
+    if (!cols.some(c => c.name === col)) { try { await db.prepare("ALTER TABLE users ADD COLUMN " + col + " " + def).run(); } catch (e) { /* added by a parallel request */ } }
+  }
   READY = true;
 }
 
@@ -53,7 +57,8 @@ const isAdminEmail = (lib, env, email) => lib.adminEmails(env).includes(email);
 const cleanEmail = v => String(v || "").trim().toLowerCase();
 const cleanName = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 60);
 const cleanPhone = v => String(v || "").replace(/[^\d+]/g, "").slice(0, 16);
-const pubUser = (u, role) => ({ name: u.name || "", email: u.email, phone: u.phone || "", role: role || u.role });
+const cleanRoom = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 24);
+const pubUser = (u, role) => ({ name: u.name || "", email: u.email, phone: u.phone || "", lodge_id: u.lodge_id || "main", room: u.room || "", role: role || u.role });
 
 async function tokenHash(lib, env, tok) { return lib.sha256((env.OTP_SALT || "dev") + "|sess|" + tok); }
 
@@ -73,12 +78,12 @@ export async function sessionUser(lib, db, env, token) {
   token = String(token || "");
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
   await ensureAccounts(db);
-  const s = await lib.one(db, "SELECT s.user_id,s.role,s.via,s.expires_at,u.email,u.name,u.phone,u.disabled FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.tok_hash=?1", await tokenHash(lib, env, token));
+  const s = await lib.one(db, "SELECT s.user_id,s.role,s.via,s.expires_at,u.email,u.name,u.phone,u.lodge_id,u.room,u.disabled FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.tok_hash=?1", await tokenHash(lib, env, token));
   if (!s || s.expires_at < lib.nowMs() || s.disabled) return null;
   // the role is re-checked on every request: removing an email from ADMIN_EMAILS revokes admin at once
   const role = isAdminEmail(lib, env, s.email) ? "admin" : "customer";
   if (s.role === "admin" && role !== "admin") return null;
-  return { id: s.user_id, email: s.email, name: s.name, phone: s.phone, role: s.role === "admin" ? "admin" : "customer", via: s.via };
+  return { id: s.user_id, email: s.email, name: s.name, phone: s.phone, lodge_id: s.lodge_id || "main", room: s.room || "", role: s.role === "admin" ? "admin" : "customer", via: s.via };
 }
 
 const loginResult = (lib, tok, user, role) => lib.json({ ok: true, token: tok, user: pubUser(user, role), redirect: role === "admin" ? "/admin.html" : "/account.html" });
@@ -155,18 +160,24 @@ async function signUp(lib, db, env, b) {
   const email = cleanEmail(b.email), name = cleanName(b.name), phone = cleanPhone(b.phone), pw = String(b.password || "");
   if (!name) return lib.err("invalid_name", "Enter your name.");
   if (!EMAIL_RE.test(email)) return lib.err("invalid_email", "Enter a valid email address, for example name@example.com.");
-  if (phone && !/^\+?\d{7,15}$/.test(phone)) return lib.err("invalid_phone", "That phone number does not look right. Use digits only, for example 08031234567, or leave it empty.");
+  if (!/^\+?\d{7,15}$/.test(phone)) return lib.err("invalid_phone", "Enter your phone number, digits only, for example 08031234567. We use it to reach you about your WiFi.");
+  const nLodges = (await lib.one(db, "SELECT COUNT(*) c FROM lodges WHERE active=1")).c;
+  const lodgeIn = String(b.lodge_id || "").trim().toLowerCase();
+  if (nLodges > 1 && !lodgeIn) return lib.err("invalid_lodge", "Choose your lodge from the list.");
+  const lodgeRow = await lib.one(db, "SELECT id FROM lodges WHERE id=?1 AND active=1", lodgeIn || "main");
+  if (!lodgeRow) return lib.err("invalid_lodge", "That lodge is not available. Choose your lodge from the list.");
+  const lodgeId = lodgeRow.id, room = cleanRoom(b.room);
   if (pw.length < 8 || pw.length > 72) return lib.err("invalid_password", "Choose a password of 8 to 72 characters.");
   if (isAdminEmail(lib, env, email)) return lib.err("email_reserved", "This email belongs to the staff team. Use a different email to buy WiFi, or press \u201CEmail me a code\u201D to sign in as staff.");
   const key = "signup:" + (b.__ip || "x");
   if (await throttled(lib, db, key, 12)) return lib.err("too_many_attempts", "Too many sign-up attempts from this connection. Wait 15 minutes and try again.");
   if (await lib.one(db, "SELECT 1 x FROM users WHERE email=?1", email)) { await noteFailure(lib, db, key); return lib.err("email_taken", "That email already has an account. Sign in instead, or reset your password."); }
   const id = lib.randHex(8);
-  await lib.run(db, "INSERT INTO users(id,email,name,phone,pass_hash,role,created_at) VALUES(?1,?2,?3,?4,?5,'customer',?6)", id, email, name, phone, await hashPassword(pw), lib.nowIso());
+  await lib.run(db, "INSERT INTO users(id,email,name,phone,pass_hash,role,created_at,lodge_id,room) VALUES(?1,?2,?3,?4,?5,'customer',?6,?7,?8)", id, email, name, phone, await hashPassword(pw), lib.nowIso(), lodgeId, room);
   await noteFailure(lib, db, key);                       // counts towards the per-connection sign-up limit
   await lib.audit(db, email, "signUp", "customer account created");
-  lib.notify(env, "\u{1F464} New customer account: " + name + " <" + email + ">");
-  const user = { id, email, name, phone, role: "customer" };
+  lib.notify(env, "\u{1F464} New customer: " + name + " <" + email + "> " + phone + " lodge " + lodgeId + (room ? " room " + room : ""));
+  const user = { id, email, name, phone, lodge_id: lodgeId, room, role: "customer" };
   return loginResult(lib, await makeSession(lib, db, env, user, "customer", "password"), user, "customer");
 }
 
@@ -255,7 +266,8 @@ async function accountMe(lib, db, env, b) {
       codes = await lib.q(db, "SELECT s.code,s.sold_at,s.amount,s.sale_ref ref,p.name plan,p.validity,p.rate_limit FROM user_links l JOIN code_stock s ON s.sale_ref=l.ref LEFT JOIN plans p ON p.plan_id=s.plan_id WHERE l.user_id=?1 AND l.kind='stock' ORDER BY s.sold_at DESC LIMIT 100", me.id);
     } catch (e) { codes = []; }
   }
-  return lib.json({ ok: true, user: pubUser(me), orders, codes });
+  const lodge = await lib.one(db, "SELECT id,name FROM lodges WHERE id=?1", me.lodge_id || "main");
+  return lib.json({ ok: true, user: pubUser(me), orders, codes, lodge });
 }
 
 async function updateProfile(lib, db, env, b) {
@@ -264,8 +276,15 @@ async function updateProfile(lib, db, env, b) {
   const name = cleanName(b.name), phone = cleanPhone(b.phone);
   if (!name) return lib.err("invalid_name", "Enter your name.");
   if (phone && !/^\+?\d{7,15}$/.test(phone)) return lib.err("invalid_phone", "That phone number does not look right. Use digits only, or leave it empty.");
-  await lib.run(db, "UPDATE users SET name=?1,phone=?2 WHERE id=?3", name, phone, me.id);
-  return lib.json({ ok: true, user: pubUser({ ...me, name, phone }) });
+  let lodgeId = me.lodge_id || "main";
+  if (b.lodge_id !== undefined && String(b.lodge_id).trim()) {
+    const lg = await lib.one(db, "SELECT id FROM lodges WHERE id=?1 AND active=1", String(b.lodge_id).trim().toLowerCase());
+    if (!lg) return lib.err("invalid_lodge", "That lodge is not available. Choose your lodge from the list.");
+    lodgeId = lg.id;
+  }
+  const room = b.room !== undefined ? cleanRoom(b.room) : (me.room || "");
+  await lib.run(db, "UPDATE users SET name=?1,phone=?2,lodge_id=?4,room=?5 WHERE id=?3", name, phone, me.id, lodgeId, room);
+  return lib.json({ ok: true, user: pubUser({ ...me, name, phone, lodge_id: lodgeId, room }) });
 }
 
 async function setPassword(lib, db, env, b) {
@@ -286,7 +305,7 @@ async function setPassword(lib, db, env, b) {
 export async function adminCustomers(lib, db, b) {
   await ensureAccounts(db);
   const term = String(b.q || "").trim().toLowerCase();
-  const rows = await lib.q(db, "SELECT u.id,u.email,u.name,u.phone,u.role,u.disabled,u.created_at,u.last_login_at,(SELECT COUNT(*) FROM user_links l WHERE l.user_id=u.id) purchases FROM users u " + (term ? "WHERE lower(u.email) LIKE ?1 OR lower(u.name) LIKE ?1 OR u.phone LIKE ?1 " : "WHERE ?1='' ") + "ORDER BY u.created_at DESC LIMIT 300", term ? "%" + term + "%" : "");
+  const rows = await lib.q(db, "SELECT u.id,u.email,u.name,u.phone,u.lodge_id,u.room,(SELECT name FROM lodges l WHERE l.id=u.lodge_id) lodge_name,u.role,u.disabled,u.created_at,u.last_login_at,(SELECT COUNT(*) FROM user_links l WHERE l.user_id=u.id) purchases FROM users u " + (term ? "WHERE lower(u.email) LIKE ?1 OR lower(u.name) LIKE ?1 OR u.phone LIKE ?1 " : "WHERE ?1='' ") + "ORDER BY u.created_at DESC LIMIT 300", term ? "%" + term + "%" : "");
   const total = (await lib.one(db, "SELECT COUNT(*) c FROM users WHERE role='customer'")).c;
   return lib.json({ ok: true, total, users: rows });
 }

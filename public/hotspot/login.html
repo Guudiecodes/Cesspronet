@@ -226,7 +226,7 @@ q("#paynow").onclick=function(){var gw=liveGw(),m=q("#omsg");if(!gw)return;
  order(false).then(function(r){
   if(!r.ok){m.className="err";m.textContent=msg(r.error,r.message);return}
   var oid=r.order_id,ref=oid+"-"+Date.now().toString(36).toUpperCase(),
-   ph=q("#oph").value.trim().replace(/[^\d+]/g,""),em=(ph.replace(/\D/g,"")||"customer")+"@sornix.com.ng",
+   ph=q("#oph").value.trim().replace(/[^\d+]/g,""),em=(ph.replace(/\D/g,"")||"customer")+"@cesspronet-wifi.workers.dev",
    cr=idmode==="acct"?{u:ng(q("#aph").value),p:q("#apw").value,ph:ng(q("#aph").value)}:{u:r.identifier,p:r.identifier,ph:ng(q("#oph").value)};
   var settle=function(){m.className="muted";m.textContent="Confirming payment…";
    post({action:"verifyPayment",order_id:oid,gateway:gw,reference:ref}).then(function(v){

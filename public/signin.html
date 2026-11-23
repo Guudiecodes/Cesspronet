@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05060b">
+<meta name="theme-color" content="#070c19">
 <meta name="robots" content="noindex">
 <title>Sign in · CessproNet</title>
 <link rel="stylesheet" href="/account.css">
@@ -45,9 +45,13 @@
       <label for="up-email">Email</label>
       <div class="fld"><svg class="l" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
         <input id="up-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required></div>
-      <label for="up-phone">Phone <span class="mut" style="font-weight:400">(optional)</span></label>
+      <label for="up-phone">Phone</label>
       <div class="fld"><svg class="l" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-        <input id="up-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="08031234567"></div>
+        <input id="up-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="08031234567" required></div>
+      <div id="up-lodge-wrap" hidden><label for="up-lodge">Your lodge</label>
+      <div class="fld"><select id="up-lodge" style="width:100%;padding-left:12px"></select></div></div>
+      <label for="up-room">Room / flat <span class="mut" style="font-weight:400">(optional)</span></label>
+      <div class="fld"><input id="up-room" autocomplete="off" maxlength="24" placeholder="e.g. B12" style="padding-left:12px"></div>
       <label for="up-pw">Password</label>
       <div class="fld pw"><svg class="l" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <input id="up-pw" type="password" autocomplete="new-password" placeholder="At least 8 characters" required>
@@ -151,9 +155,11 @@
 
   $("f-up").addEventListener("submit", function (e) {
     e.preventDefault(); if (busy) return;
-    var d = { name: $("up-name").value.trim(), email: $("up-email").value.trim(), phone: $("up-phone").value.trim(), password: $("up-pw").value };
+    var d = { name: $("up-name").value.trim(), email: $("up-email").value.trim(), phone: $("up-phone").value.trim(), lodge_id: $("up-lodge").value, room: $("up-room").value.trim(), password: $("up-pw").value };
     if (!d.name) return msg("Enter your name.", "err");
     if (!/^\S+@\S+\.\S+$/.test(d.email)) return msg("Enter a valid email address.", "err");
+    if (!/^\+?\d{7,15}$/.test(d.phone.replace(/[^\d+]/g, ""))) return msg("Enter your phone number, for example 08031234567.", "err");
+    if (!d.lodge_id) return msg("Choose your lodge.", "err");
     if (d.password.length < 8) return msg("Choose a password of at least 8 characters.", "err");
     lock(true, $("b-up"), "Create account"); msg("");
     SX.post("signUp", d).then(function (r) { lock(false, $("b-up"), "Create account"); r.ok ? finish(r) : fail(r); });
@@ -189,4 +195,8 @@
   setMode(qs.get("mode") === "signup" ? "up" : "in", true);
 })();
 </script>
-</body></html>
+<script>(function(){var s=document.getElementById("up-lodge"),w=document.getElementById("up-lodge-wrap");if(!s)return;
+fetch("/api?action=getLodges").then(function(r){return r.json()}).then(function(d){var ls=d.lodges||[],cur="";try{cur=localStorage.getItem("cp_lodge")||""}catch(e){}
+if(!ls.some(function(x){return x.id===cur}))cur=ls[0]?ls[0].id:"main";
+s.innerHTML=ls.map(function(x){return'<option value="'+String(x.id).replace(/[<>&"]/g,"")+'"'+(x.id===cur?" selected":"")+'>'+String(x.name).replace(/[<>&"]/g,"")+'</option>'}).join("");
+w.hidden=ls.length<2;if(!ls.length)s.innerHTML='<option value="main">Main</option>'}).catch(function(){s.innerHTML='<option value="main">Main</option>'})})()</script></body></html>

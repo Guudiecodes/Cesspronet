@@ -53,38 +53,38 @@ Free-tier headroom: Workers 100 k req/day (one router sync ≈ 4 k/day), D1 5 M 
 
 ## 2. Deploy the Cloudflare side (~10 minutes)
 
-Prereq: `npm i -g wrangler` (or use `npx`), and the `sornix.com.ng` zone on a Cloudflare
+Prereq: `npm i -g wrangler` (or use `npx`), and the `example.com` zone on a Cloudflare
 account (free plan is fine). If the zone is still elsewhere, move nameservers first —
 Cloudflare free includes DNS, CDN, TLS and the Worker.
 
 ```bash
-cd sornix-wifi
+cd cesspro-wifi
 npm i -D wrangler                      # already done if you received this folder as-is
 wrangler login
 
 # 1) database
-wrangler d1 create sornix-wifi         # copy the printed database_id into wrangler.toml
+wrangler d1 create cesspro-wifi         # copy the printed database_id into wrangler.toml
 wrangler d1 execute cesspro-wifi --file=schema.sql --remote
 
 # 2) secrets
 wrangler secret put ROUTER_TOKEN       # paste: openssl rand -hex 32
 wrangler secret put OTP_SALT           # paste: openssl rand -hex 16
-wrangler secret put ADMIN_EMAILS       # paste: sornixglobal@gmail.com (comma-separate extras)
+wrangler secret put ADMIN_EMAILS       # paste: admin@example.com (comma-separate extras)
 # optional OTP delivery (otherwise codes print to `wrangler tail`):
-wrangler secret put RESEND_API_KEY     # resend.com free: 100 mails/day, verify sornix.com.ng
+wrangler secret put RESEND_API_KEY     # resend.com free: 100 mails/day, verify example.com
 #   or: wrangler secret put TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
 
 # 3) deploy
 wrangler deploy
 
-# 4) custom domain: Cloudflare dashboard → Workers → sornix-wifi → Settings → Domains
-#    add:  isp.sornix.com.ng     (this serves /api, /admin.html, /verify.html)
+# 4) custom domain: Cloudflare dashboard → Workers → cesspro-wifi → Settings → Domains
+#    add:  cesspro-wifi.cesspronet-wifi.workers.dev     (this serves /api, /admin.html, /verify.html)
 ```
 
-Open `https://isp.sornix.com.ng/admin.html` → sign in with the email OTP → create your
+Open `https://cesspro-wifi.cesspronet-wifi.workers.dev/admin.html` → sign in with the email OTP → create your
 plans, branding, bank details, gateway keys. Run **Dashboard → Run full check**.
 
-> The old `wifi.sornix.com.ng` captive-portal hostname stays exactly as it is today
+> The old `wifi.example.com` captive-portal hostname stays exactly as it is today
 > (it points at the router, not at Cloudflare).
 
 ## 3. Deploy the router side
@@ -92,13 +92,13 @@ plans, branding, bank details, gateway keys. Run **Dashboard → Run full check*
 1. **Captive-portal pages** — Winbox → Files → `hotspot` folder: replace `login.html`,
    `alogin.html`, `error.html`, `logout.html`, `redirect.html`, `status.html`, `sx.css`
    with the files from `hotspot/` here. If your Worker domain is not
-   `isp.sornix.com.ng`, edit the `API=` constant at the top of the `<script>` in
+   `cesspro-wifi.cesspronet-wifi.workers.dev`, edit the `API=` constant at the top of the `<script>` in
    `login.html` and `error.html` (and `VERIFY=` in `login.html`) first.
 2. **Scripts** — upload `mikrotik/sx-config.rsc`, `sx-sync.rsc`, `sx-setup.rsc` to the
    router file root; edit `sx-config.rsc` (Worker URL + the same ROUTER_TOKEN secret).
 3. Terminal: `/import file-name=sx-setup.rsc`
    → installs system scripts `sx-config` / `sx-sync`, a 25 s scheduler, and walled-garden
-   entries for `isp.sornix.com.ng`, Paystack, Flutterwave and `wa.me`.
+   entries for `cesspro-wifi.cesspronet-wifi.workers.dev`, Paystack, Flutterwave and `wa.me`.
 4. Watch `/log` for `sx-sync: ok`, and the admin dashboard **Router link** turning green
    within a minute.
 
@@ -209,8 +209,8 @@ or loses the captive-portal page mid-checkout.
   Handles `charge.completed` with `data.status = "successful"`.
 - Both funnels into one idempotent settle path (`markApproved`): state check, unique-reference check,
   minimum-amount check (plan price + SMS fee when opted in), then approve + Telegram alert + receipt SMS.
-- Dashboard setup: Paystack → Settings → Webhooks → `https://isp.sornix.com.ng/webhooks/paystack`.
-  Flutterwave → Settings → Webhooks → `https://isp.sornix.com.ng/webhooks/flutterwave`, and copy the
+- Dashboard setup: Paystack → Settings → Webhooks → `https://cesspro-wifi.cesspronet-wifi.workers.dev/webhooks/paystack`.
+  Flutterwave → Settings → Webhooks → `https://cesspro-wifi.cesspronet-wifi.workers.dev/webhooks/flutterwave`, and copy the
   secret hash you choose into admin → Payments.
 - NOTE: online verification (client and webhook) requires the gateway SECRET keys saved in admin →
   Payments. With an empty secret key the portal hides "Pay online now" and webhooks answer 400.
@@ -265,3 +265,8 @@ to phantoms while customers kept getting the old `flash/hotspot/*` copies.
 Rule: every router file operation that must reach the web server uses `flash/hotspot/<file>`;
 `PORTAL_GEN` (worker.js, currently "3") triggers the delete+re-download; PORTALSZ beacons measure
 the flash/ paths so `wc -c public/hotspot/*` remains the verification method.
+
+
+## Lodges (multi-router)
+
+Each lodge has its own router, plans, code stock and customers. See docs/LODGES.md.

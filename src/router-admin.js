@@ -46,10 +46,8 @@ export function buildSetupRsc(env, cfg) {
   const walled = [host, ...BASE_WALLED, ...cfg.walled.filter(h => h !== host && !BASE_WALLED.includes(h))];
   const rsc = [
           "# CessproNet clean-slate installer v3 - generated " + nowIso(),
-          "# 1) remove every trace of old + broken sornix/sx objects",
-          '/system scheduler remove [find where on-event~"sornix"]',
+          "# 1) remove any previous sx objects",
           '/system scheduler remove [find where name="sx-sync"]',
-          '/system script remove [find where name="sornix"]',
           '/system script remove [find where name="sx-config"]',
           '/system script remove [find where name="sx-sync"]',
           '/ip hotspot walled-garden remove [find where comment="sx"]',

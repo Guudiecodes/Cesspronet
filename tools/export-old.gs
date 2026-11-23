@@ -4,12 +4,12 @@
  * normalised dump into the new Cloudflare Worker (D1) via admin action importData.
  *
  * Steps:
- *  1. Deploy the Worker, open https://isp.sornix.com.ng/admin.html, sign in with OTP.
+ *  1. Deploy the Worker, open https://cesspro-wifi.cesspronet-wifi.workers.dev/admin.html, sign in with OTP.
  *  2. In the browser console copy your session token:  sessionStorage.getItem("sxt")
  *  3. Paste it into ADMIN_TOKEN below, run exportAll() from the Apps Script editor.
  *  4. Check counts in the new admin dashboard. Re-running is safe (INSERT OR IGNORE).
  */
-var NEW_API = "https://isp.sornix.com.ng/api";
+var NEW_API = "https://cesspro-wifi.cesspronet-wifi.workers.dev/api";
 var ADMIN_TOKEN = "PASTE_ADMIN_TOKEN";
 
 function rows_(sh) {

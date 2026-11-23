@@ -1,16 +1,16 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate"><title>Check activation</title>
 <style>@font-face{font-family:"Inter";src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#07090f;color:#f1f4fb;font:16px/1.55 "Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#070c19;color:#f5f7fd;font:16px/1.55 "Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:520px;margin:auto;padding:24px 16px 96px}h1{font-size:1.5rem;margin:.4rem 0;letter-spacing:-.02em}h2{font-size:1.05rem;margin:.2rem 0 .6rem}
-.muted{color:#98a2b8}.err{color:#ff7b72}.ok{color:#4ade80}.warn{color:#f5b455}
-.card{background:#0e121c;border:1px solid #222a3b;border-radius:12px;padding:18px;margin:12px 0}
-input,button,.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:8px 0;padding:0 14px;border-radius:12px;border:1px solid #222a3b;background:#0a0d15;color:inherit;font:600 1rem "Inter",sans-serif;text-decoration:none;text-align:center;cursor:pointer}
-input{justify-content:flex-start;font-weight:400;cursor:text}button.p,.btn.p{background:#6aa8ff;border-color:#6aa8ff;color:#07111f}
-button:focus-visible,input:focus,a:focus-visible{outline:2px solid #6aa8ff;outline-offset:2px}
-.tabs{display:flex;gap:8px}.tabs button{width:auto;flex:1;margin:0;min-height:44px}.tabs .on{background:#6aa8ff;border-color:#6aa8ff;color:#07111f}
-table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:8px;border-bottom:1px solid #222a3b;text-align:left}
-.chip{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.85rem;font-weight:600}.c-ok{background:rgba(74,222,128,.12);color:#4ade80}.c-warn{background:rgba(245,180,85,.12);color:#f5b455}.c-err{background:rgba(255,123,114,.12);color:#ff7b72}.c-mut{background:#222a3b;color:#98a2b8}
-.mt{display:none}@media(max-width:720px){.mt{display:flex;position:fixed;left:0;right:0;bottom:0;background:rgba(7,9,15,.96);border-top:1px solid #222a3b;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}.mt a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:#98a2b8;font-size:.72rem;font-weight:600;text-decoration:none;border-radius:10px}.mt a.on{color:#f1f4fb;background:rgba(106,168,255,.12)}.mt svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}}</style><script src="/sx.js"></script></head><body><main>
+.muted{color:#9aa7c4}.err{color:#fb7185}.ok{color:#34d399}.warn{color:#fbbf24}
+.card{background:#0f172c;border:1px solid #1e2947;border-radius:12px;padding:18px;margin:12px 0}
+input,button,.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:8px 0;padding:0 14px;border-radius:12px;border:1px solid #1e2947;background:#0a1124;color:inherit;font:600 1rem "Inter",sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+input{justify-content:flex-start;font-weight:400;cursor:text}button.p,.btn.p{background:#4f8cff;border-color:#4f8cff;color:#ffffff}
+button:focus-visible,input:focus,a:focus-visible{outline:2px solid #4f8cff;outline-offset:2px}
+.tabs{display:flex;gap:8px}.tabs button{width:auto;flex:1;margin:0;min-height:44px}.tabs .on{background:#4f8cff;border-color:#4f8cff;color:#ffffff}
+table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:8px;border-bottom:1px solid #1e2947;text-align:left}
+.chip{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.85rem;font-weight:600}.c-ok{background:rgba(74,222,128,.12);color:#34d399}.c-warn{background:rgba(245,180,85,.12);color:#fbbf24}.c-err{background:rgba(255,123,114,.12);color:#fb7185}.c-mut{background:#1e2947;color:#9aa7c4}
+.mt{display:none}@media(max-width:720px){.mt{display:flex;position:fixed;left:0;right:0;bottom:0;background:rgba(7,12,25,.96);border-top:1px solid #1e2947;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}.mt a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:#9aa7c4;font-size:.72rem;font-weight:600;text-decoration:none;border-radius:10px}.mt a.on{color:#f5f7fd;background:rgba(106,168,255,.12)}.mt svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}}</style><script src="/sx.js"></script></head><body><main>
 <h1>Check your activation</h1>
 <div class="tabs"><button class="on" id="t-o">Order ID</button><button id="t-v">Voucher PIN</button></div>
 <div class="card" id="in"><input id="oid" placeholder="Order ID, for example SX-1A2B3C4D" autocomplete="off"><button class="p" id="chk">Check status</button></div>

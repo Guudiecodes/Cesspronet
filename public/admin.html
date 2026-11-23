@@ -144,7 +144,7 @@ function loginView(){var em=h("input",{type:"email",placeholder:"Admin email",au
  return h("div",{className:"card"},h("div",{className:"logo"},"C"),h("h2",{style:"font-size:1.2rem"},"Admin sign in"),h("p",{className:"muted"},"Enter your admin email to receive a one-time code."),em,otp,b,m)}
 
 // ---------------- navigation ----------------
-var IC={dash:"M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10",sessions:"M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M21 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8",
+var IC={lodges:"M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5M9 11h.01M15 11h.01",dash:"M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10",sessions:"M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M21 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8",
  router:"M4 14h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM7 17.5h.01M11 17.5h.01M8 10a6 6 0 0 1 8 0M5.5 7a10 10 0 0 1 13 0",
  wifi:"M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01",wl:"M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4",
  customers:"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
@@ -153,9 +153,9 @@ var IC={dash:"M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10",sessions:"M17 20v-2a4 4 0 0 0
  banners:"M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M8.5 9.5h.01",log:"M12 8v4l3 2M21 12a9 9 0 1 1-3-6.7M21 4v5h-5",menu:"M4 6h16M4 12h16M4 18h16",panel:"M3 4h18v16H3zM9 4v16",out:"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"};
 var svg=function(k){var s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");var p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",IC[k]||"");s.append(p);return s};
 var NAV=[["Overview",[["dash","Dashboard","Live numbers and customer follow-up list"],["sessions","Active users","Everyone logged into the hotspot right now"]]],
- ["Network",[["router","Router setup","Connect your MikroTik, check the sync and fix problems"],["wifi","WiFi","Connected devices, network name, password and channel"],["wl","Whitelist","Devices that skip the login page"]]],
+ ["Network",[["lodges","Lodges","Each lodge has its own router, plans, codes and customers"],["router","Router setup","Connect your MikroTik, check the sync and fix problems"]]],
  ["Sales",[["orders","Orders","Approve bank transfers and manage customer access"],["customers","Customers","People with an account, and whether an account is needed to buy"],["vouchers","Vouchers","Generate, print and track voucher PINs"],["plans","Plans","Prices, speeds and validity"],["stock","Code stock","Pre-bought codes sold through the buy-code page"]]],
- ["Settings",[["gateways","Payments","Paystack, Flutterwave, webhooks and SMS"],["settings","Branding and bank","Site name, logo, support numbers, bank details"],["banners","Banners","Images shown on the login page"]]],
+ ["Settings",[["gateways","Payments","Paystack, Flutterwave, webhooks and SMS"],["settings","Branding and bank","Site name, logo, support numbers, bank details"]]],
  ["System",[["log","Activity log","Every admin action and automatic approval"]]]],P={};
 var META={};NAV.forEach(function(g){g[1].forEach(function(i){META[i[0]]=i})});
 function sideCollapsed(){try{return localStorage.getItem("sxside")==="1"}catch(e){return false}}
@@ -278,8 +278,8 @@ P.orders=function(){var setO=function(o,s){act("updateOrder",{order_id:o.order_i
  var f=h("input",{placeholder:"Filter by order ID, username, MAC or phone"}),wrap=h("div",{});
  var draw=function(){wrap.textContent="";var t=f.value.trim().toLowerCase();
   var rows=D.orders.filter(function(o){return !t||[o.order_id,o.identifier,o.phone,o.plan_id,o.status].join(" ").toLowerCase().indexOf(t)>=0});
-  wrap.append(rows.length?table(["Date","Order","For","Type","Plan","Paid via","Phone","Status",""],rows.map(function(o){return h("tr",{},
-   h("td",{},String(o.created_at).slice(0,16).replace("T"," ")),h("td",{},o.order_id),h("td",{},o.identifier),h("td",{},o.id_type),h("td",{},o.plan_id),
+  wrap.append(rows.length?table(["Date","Order","For","Type","Plan","Lodge","Paid via","Phone","Status",""],rows.map(function(o){return h("tr",{},
+   h("td",{},String(o.created_at).slice(0,16).replace("T"," ")),h("td",{},o.order_id),h("td",{},o.identifier),h("td",{},o.id_type),h("td",{},o.plan_id),h("td",{},lodgeName(o.lodge_id)),
    h("td",{},o.paid_via||"bank"),h("td",{},h("a",{href:"tel:"+o.phone,style:"color:var(--blue)"},o.phone)),h("td",{className:"s-"+o.status},o.status+(o.paid_via==="trial"?" \u{1F381}":"")),
    h("td",{},o.status==="requested"?[btn("Approve",function(){setO(o,"approved")},1),btn("Reject",function(){setO(o,"rejected")})]:
      (o.status==="approved"||o.status==="activated")?btn("Revoke",function(){if(confirm("Remove "+o.identifier+" from the router?"))act("revokeAccess",{order_id:o.order_id})}):null))})):h("p",{className:"muted"},"Nothing matches."))};
@@ -364,7 +364,7 @@ P.vouchers=function(){var plans=D.plans.filter(function(p){return p.active}),
 function parseCodes(t){return String(t||"").split(/\r?\n/).map(function(l){return l.split(/[,;\t]/)[0].trim().replace(/^["']+|["']+$/g,"")}).filter(function(c){return c&&!/^(code|codes|pin|voucher|serial|username|user)$/i.test(c)})}
 P.stock=function(){var box=h("div",{},h("p",{className:"muted"},"Loading stock\u2026"));
  var draw=async function(){var r=await api("adminStock");if(!r.ok){box.textContent=r.message||"Could not load stock.";return}
-  var ps=sel(r.plans.map(function(p){return[p.plan_id,p.name+" ("+money(p.price)+")"]}),r.plans[0]&&r.plans[0].plan_id),
+  var ps=sel(r.plans.map(function(p){return[p.plan_id,p.name+" ("+money(p.price)+") \u00B7 "+(p.lodge_name||"Main")]}),r.plans[0]&&r.plans[0].plan_id),
    ta=h("textarea",{rows:6,placeholder:"One code per line, or paste a CSV (first column is used)"}),
    fl=h("input",{type:"file",accept:".csv,.txt,text/csv,text/plain"}),
    out=h("div",{}),tot=r.plans.reduce(function(s,p){return s+p.available},0),sold=r.plans.reduce(function(s,p){return s+p.sold},0),
@@ -380,14 +380,14 @@ P.stock=function(){var box=h("div",{},h("p",{className:"muted"},"Loading stock\u
    h("div",{className:"kpis"},h("div",{className:"kpi"},h("b",{},String(tot)),h("span",{},"Codes in stock")),h("div",{className:"kpi"},h("b",{},String(sold)),h("span",{},"Codes sold")),
     h("div",{className:"kpi"},h("b",{},String(r.plans.filter(function(p){return p.available<5&&p.available+p.sold>0}).length)),h("span",{},"Plans running low (under 5)"))),
    h("div",{className:"card"},h("h2",{},"Add codes to a plan"),
-    h("p",{className:"muted"},"Create the plan under Plans, then load its codes here at any time. A customer who pays gets one code from this stock. These codes are not sent to the router."),
+    h("p",{className:"muted"},"Create the plan under Plans, then load its codes here at any time. A customer who pays gets one code from this stock and it is sent to that lodge\u2019s router automatically within about 30 seconds. Codes you upload stay in the cloud until they are sold, so there is nothing to sync."),
     r.plans.length?h("div",{},h("label",{},"Plan",ps),h("label",{},"Paste codes",ta),h("label",{},"Or upload a CSV / TXT file",fl),
      btn("Add codes",async function(){var cs=parseCodes(ta.value);if(!cs.length){flash("Paste or upload some codes first.",1);return}
       var x=await api("saveStockCodes",{plan_id:ps.value,codes:cs});if(!x.ok){flash(x.message||"Failed",1);return}
       ta.value="";fl.value="";flash("Added "+x.added+" codes"+(x.skipped?", skipped "+x.skipped+" already loaded":"")+(x.invalid?", "+x.invalid+" invalid (e.g. "+x.invalid_sample[0]+")":""),x.added?0:1);draw()},1)):
      h("p",{className:"warn"},"No plans yet. Create a plan first on the Plans tab.")),
    h("div",{className:"card"},h("h2",{},"Stock by plan"),
-    r.plans.length?table(["Plan","Price","Available","Sold",""],r.plans.map(function(p){return h("tr",{},h("td",{},p.name+(p.active?"":" (inactive)")),h("td",{},money(p.price)),
+    r.plans.length?table(["Plan","Lodge","Price","Available","Sold",""],r.plans.map(function(p){return h("tr",{},h("td",{},p.name+(p.active?"":" (inactive)")),h("td",{},p.lodge_name||"Main"),h("td",{},money(p.price)),
      h("td",{className:p.available===0?"s-revoked":p.available<5?"warn":"s-new"},String(p.available)+(p.available===0?" \u00B7 empty":p.available<5?" \u00B7 low":"")),h("td",{},String(p.sold)),
      h("td",{},btn("View available",function(){showList(p.plan_id,"available")}),btn("View sold",function(){showList(p.plan_id,"sold")})))})):h("p",{className:"muted"},"No plans.")),
    out,
@@ -398,16 +398,16 @@ P.stock=function(){var box=h("div",{},h("p",{className:"muted"},"Loading stock\u
 P.plans=function(){var e=ed||{plan_id:"",name:"",price:"",validity:"1d",rate_limit:"2M/5M",shared_users:1,is_featured_on_login:true,active:true},f={};
  var F=function(k,l,t){f[k]=h("input",{type:t||"text",value:e[k],disabled:k==="plan_id"&&!!ed});return h("label",{},l,f[k])};
  var C=function(k,l){f[k]=h("input",{type:"checkbox",checked:!!e[k]});return h("label",{className:"chk"},f[k],l)};
- return h("div",{},h("div",{className:"card"},h("h2",{},ed?"Edit plan":"New plan"),F("plan_id","Plan ID (letters, digits, underscore)"),F("name","Name"),F("price","Price (NGN)","number"),F("validity","Validity (for example 12h, 1d, 7d, 30d)"),F("rate_limit","Speed limit, upload/download (for example 2M/5M)"),F("shared_users","Devices allowed","number"),C("is_featured_on_login","Highlight on the login page"),C("active","Active"),
+ return h("div",{},h("div",{className:"card"},h("h2",{},ed?"Edit plan":"New plan"),F("plan_id","Plan ID (letters, digits, underscore)"),F("name","Name"),h("label",{},"Lodge (the router that sells this plan)",f.lodge_id=sel((D.lodges||[]).map(function(l){return[l.id,l.name]}),e.lodge_id||"main")),F("price","Price (NGN)","number"),F("validity","Validity (for example 12h, 1d, 7d, 30d)"),F("rate_limit","Speed limit, upload/download (for example 2M/5M)"),F("shared_users","Devices allowed","number"),C("is_featured_on_login","Highlight on the login page"),C("active","Active"),
   h("p",{className:"muted"},"Every active plan now appears on the login page. Highlighted plans show first; the rest sit behind \u201CShow all plans\u201D."),
-  btn("Save plan",function(){act("updatePlan",{op:"save",plan:{plan_id:f.plan_id.value.trim(),name:f.name.value.trim(),price:f.price.value,validity:f.validity.value.trim(),rate_limit:f.rate_limit.value.trim(),shared_users:f.shared_users.value,is_featured_on_login:f.is_featured_on_login.checked,active:f.active.checked}})},1),ed?btn("Cancel",function(){ed=null;render()}):null),
-  table(["Plan","Price","Validity","Speed","Devices","Highlighted","Active",""],D.plans.map(function(p){return h("tr",{},h("td",{},p.name+" ("+p.plan_id+")"),h("td",{},money(p.price)),h("td",{},p.validity),h("td",{},p.rate_limit),h("td",{},p.shared_users),h("td",{},p.is_featured_on_login?"Yes":"No"),h("td",{},p.active?"Yes":"No"),
+  btn("Save plan",function(){act("updatePlan",{op:"save",plan:{plan_id:f.plan_id.value.trim(),lodge_id:f.lodge_id.value,name:f.name.value.trim(),price:f.price.value,validity:f.validity.value.trim(),rate_limit:f.rate_limit.value.trim(),shared_users:f.shared_users.value,is_featured_on_login:f.is_featured_on_login.checked,active:f.active.checked}})},1),ed?btn("Cancel",function(){ed=null;render()}):null),
+  table(["Plan","Lodge","Price","Validity","Speed","Devices","Highlighted","Active",""],D.plans.map(function(p){return h("tr",{},h("td",{},p.name+" ("+p.plan_id+")"),h("td",{},lodgeName(p.lodge_id)),h("td",{},money(p.price)),h("td",{},p.validity),h("td",{},p.rate_limit),h("td",{},p.shared_users),h("td",{},p.is_featured_on_login?"Yes":"No"),h("td",{},p.active?"Yes":"No"),
    h("td",{},btn("Edit",function(){ed=p;render()}),btn("Delete",function(){if(confirm("Delete plan "+p.plan_id+"?"))act("updatePlan",{op:"delete",plan:{plan_id:p.plan_id}})})))})))};
 
 // ---------------- Payments ----------------
 P.gateways=function(){var f={},sf={tk:h("input",{type:"password",autocomplete:"off",value:D.settings.sms_token||"",placeholder:"Paste API-x token"}),sd:h("input",{value:D.settings.sms_sender||"CessproNet"}),fee:h("input",{type:"number",value:D.settings.sms_fee||10,min:0}),bt:h("textarea",{rows:2},D.settings.sms_bank_template||""),tp:h("input",{placeholder:"08031234567"}),wh:h("input",{type:"password",autocomplete:"off",value:D.settings.flw_webhook_hash||"",placeholder:"Webhook secret hash"})};
  return h("div",{},h("p",{className:"muted"},"Paystack is the main way customers pay. Turn it on, paste your public and secret keys, then press Save. Every payment is checked with Paystack on the server before a plan or code is released. Leave a secret key blank to keep the one already saved."),
- D.gateways.filter(function(g){return g.gateway!=="monnify"}).sort(function(x,y){return(y.gateway==="paystack")-(x.gateway==="paystack")}).map(function(g){var x=f[g.gateway]={en:h("input",{type:"checkbox",checked:g.enabled}),pk:h("input",{value:g.public_key,placeholder:"Public key"}),sk:h("input",{type:"password",autocomplete:"off",placeholder:g.secret_set?"Secret key saved":"Secret key"})};
+ D.gateways.filter(function(g){return g.gateway!=="monnify"}).sort(function(x,y){return(y.gateway==="paystack")-(x.gateway==="paystack")}).map(function(g){var x=f[g.gateway]={en:h("input",{type:"checkbox",checked:g.enabled}),pk:h("input",{value:g.public_key,placeholder:"Public key"}),sk:h("input",{type:"password",autocomplete:"off",placeholder:g.from_env?"Secret set in Cloudflare (overrides this box)":g.secret_set?"Secret key saved":"Secret key"})};
   return h("div",{className:"card"},h("h2",{},g.gateway.charAt(0).toUpperCase()+g.gateway.slice(1)),h("label",{className:"chk"},x.en,"Enabled"),x.pk,x.sk)}),
  btn("Save gateway keys",function(){var gw={};for(var k in f)gw[k]={enabled:f[k].en.checked,public_key:f[k].pk.value.trim(),secret_key:f[k].sk.value.trim()};act("saveGatewayKeys",{gateways:gw})},1),
  h("div",{className:"card"},h("h2",{},"Webhooks"),
@@ -449,7 +449,7 @@ P.customers=function(){var box=h("div",{},h("p",{className:"muted"},"Loading cus
  var draw=async function(){var r=await api("adminCustomers",{q:term});if(!r.ok){box.textContent=r.message||"Could not load customers.";return}
   var need=String(D.settings.require_account)!=="0",
    si=h("input",{type:"search",placeholder:"Search name, email or phone",value:term}),
-   rows=r.users.map(function(u){return h("tr",{},h("td",{},(u.name||"-")+(u.role==="admin"?" (staff)":"")),h("td",{},u.email),h("td",{},u.phone||"-"),
+   rows=r.users.map(function(u){return h("tr",{},h("td",{},(u.name||"-")+(u.role==="admin"?" (staff)":"")),h("td",{},u.email),h("td",{},u.phone||"-"),h("td",{},u.lodge_name||"-"),h("td",{},u.room||"-"),
     h("td",{},String(u.purchases)),h("td",{},u.last_login_at?String(u.last_login_at).slice(0,10):"never"),
     h("td",{},u.role==="admin"?null:btn(u.disabled?"Enable":"Disable",async function(){var x=await api("adminCustomerOp",{id:u.id,op:u.disabled?"enable":"disable"});if(x.ok){flash(u.disabled?"Account enabled":"Account disabled");draw()}else flash(x.message||"Failed",1)})))});
   si.onkeydown=function(e){if(e.key==="Enter"){term=si.value.trim();draw()}};
@@ -460,8 +460,42 @@ P.customers=function(){var box=h("div",{},h("p",{className:"muted"},"Loading cus
     h("p",{className:"muted"},need?"On. Visitors who press Pay are sent to sign in or create an account, then return to their purchase. WiFi sign-in pages on the router are not affected.":"Off. Anyone can buy without an account."),
     btn(need?"Turn off":"Turn on",async function(){var x=await api("saveSettings",{settings:{require_account:need?"0":"1"}});if(x.ok){flash("Saved");await load();draw()}else flash(x.message||"Failed",1)},!need)),
    h("div",{className:"card"},h("h2",{},"Accounts"),h("p",{className:"muted"},"Staff and customers share one sign-in page but have separate accounts. Staff are set with the ADMIN_EMAILS secret."),
-    si,r.users.length?table(["Name","Email","Phone","Purchases","Last sign-in",""],rows):h("p",{className:"muted"},term?"No accounts match that search.":"No accounts yet. They appear here when customers sign up.")))};
+    si,r.users.length?table(["Name","Email","Phone","Lodge","Room","Purchases","Last sign-in",""],rows):h("p",{className:"muted"},term?"No accounts match that search.":"No accounts yet. They appear here when customers sign up.")))};
  draw();return box};
+
+// ---------------- Lodges ----------------
+function lodgeName(id){var l=(D.lodges||[]).filter(function(x){return x.id===(id||"main")})[0];return l?l.name:(id||"Main")}
+P.lodges=function(){var L=D.lodges||[],e=ed&&ed.__lodge?ed:null,f={};
+ var F=function(k,lab,ph,ro){f[k]=h("input",{type:"text",value:e?(e[k]||""):"",placeholder:ph||"",disabled:!!ro});return h("label",{},lab,f[k])};
+ f.bank_details=h("textarea",{rows:3,value:e?(e.bank_details||""):"",placeholder:"Bank name, account number, account name (leave empty to use the global bank details)"});
+ f.active=h("input",{type:"checkbox",checked:e?!!e.active:true,disabled:!!(e&&e.main)});
+ var form=h("div",{className:"card"},h("h2",{},e?"Edit lodge":"New lodge"),
+  F("name","Lodge name","e.g. Sunrise Lodge, Ikeja"),F("id","Lodge ID (letters, numbers, dashes - leave empty to create from the name)","e.g. sunrise",!!e),
+  F("address","Address / area","Optional"),F("support_phone","Support phone for this lodge","Shown to this lodge\u2019s customers"),F("whatsapp_phone","WhatsApp number for this lodge","e.g. 2348031234567"),
+  h("label",{},"Bank details for this lodge",f.bank_details),
+  h("label",{className:"chk"},f.active,"Active (customers can choose it)"),
+  btn("Save lodge",function(){act("saveLodge",{op:"save",lodge:{id:(f.id.value||"").trim(),name:f.name.value.trim(),address:f.address.value,support_phone:f.support_phone.value,whatsapp_phone:f.whatsapp_phone.value,bank_details:f.bank_details.value,active:f.active.checked}})},1),
+  e?btn("Cancel",function(){ed=null;render()}):null);
+ var cards=L.map(function(l){var st=l.online?"g":(l.last_seen?"r":"");
+  var link=location.origin+"/plans.html?lodge="+l.id;
+  return h("div",{className:"card"},
+   h("h2",{},l.name+(l.main?" (main)":"")+(l.active?"":" \u2014 switched off")),
+   h("p",{className:"muted"},(l.address?l.address+" \u00B7 ":"")+"ID: "+l.id),
+   h("div",{className:"kpis"},
+    h("div",{className:"kpi"},h("b",{},l.online?"Online":(l.last_seen?"Offline":"Not connected")),h("span",{},"Router"+(l.last_seen?" \u00B7 seen "+String(l.last_seen).slice(11,16)+" UTC":""))),
+    h("div",{className:"kpi"},h("b",{},String(l.sessions)),h("span",{},"Online now")),
+    h("div",{className:"kpi"},h("b",{},String(l.stock)),h("span",{},"Codes in stock")),
+    h("div",{className:"kpi"},h("b",{},String(l.plans)),h("span",{},"Plans")),
+    h("div",{className:"kpi"},h("b",{},String(l.customers)),h("span",{},"Customers"))),
+   h("div",{className:"bar"},
+    btn("Edit",function(){ed=Object.assign({__lodge:1},l);render();window.scrollTo(0,0)}),
+    btn("Copy customer link",function(){copy(link,"Customer link copied")}),
+    l.install_cmd?btn("Copy router install command",function(){copy(l.install_cmd,"Install command copied. Paste it in this lodge\u2019s router terminal.")},1):null,
+    !l.main?btn("New router token",function(){if(confirm("Create a new token for "+l.name+"? Its router stops syncing until you run the new install command on it."))act("saveLodge",{op:"regen",lodge:{id:l.id}})}):null,
+    !l.main?btn("Delete",function(){if(confirm("Delete lodge "+l.name+"?"))act("saveLodge",{op:"delete",lodge:{id:l.id}})}):null),
+   l.install_cmd?h("p",{className:"muted"},"Router: open Winbox \u2192 New Terminal on this lodge\u2019s router and paste the install command. It installs the sync, the login pages and the walled garden for this lodge only."):h("p",{className:"warn"},"This lodge has no router token yet."))});
+ return h("div",{},h("p",{className:"muted"},"A lodge is one location with its own router. Plans, code stock, bank details and customers belong to a lodge, so each lodge sells and runs on its own. Upload codes under Code stock, they are handed out and sent to the right router automatically."),
+  cards.length?h("div",{},cards):null,form)};
 
 P.log=function(){var a=D.audit||[];
  return h("div",{},h("p",{className:"muted"},"Every admin action and every automatic approval, newest first."),

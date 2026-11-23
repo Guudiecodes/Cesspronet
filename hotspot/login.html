@@ -27,8 +27,8 @@ $(if error)<p class="err">$(error)</p>$(endif)
 <button id="cx">Close</button></div></div>
 
 <script>
-var API="https://isp.sornix.com.ng/api",
- VERIFY="https://isp.sornix.com.ng/verify.html",MAC="$(mac)";
+var API="https://cesspro-wifi.cesspronet-wifi.workers.dev/api",
+ VERIFY="https://cesspro-wifi.cesspronet-wifi.workers.dev/verify.html",MAC="$(mac)";
 var S={},GW={},PLANS=[],cur=null,idmode="dev",showAll=false,
  q=function(s){return document.querySelector(s)},qa=function(s){return document.querySelectorAll(s)};
 var j=function(u,o){return fetch(u,o).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})};
@@ -65,7 +65,7 @@ function boot(n){Promise.all([j(API+"?action=getSettings"),j(API+"?action=getPla
  var bn=(a[0].banners||[]),i=0;if(bn.length){q("#ad").hidden=false;var show=function(){var b=bn[i++%bn.length];q("#adi").src=b.image_url;if(b.link_url)q("#adl").href=b.link_url;else q("#adl").removeAttribute("href")};show();if(bn.length>1)setInterval(show,5000)}
  PLANS=a[1].plans||[];drawPlans();
 }).catch(function(e){if(n<3){q("#perr").textContent="Retrying…";setTimeout(function(){boot(n+1)},2500);return}
- q("#perr").textContent="Could not load plans ("+(e&&e.message?e.message:e)+"). If this keeps happening, tell support the walled garden may be blocking isp.sornix.com.ng."})}
+ q("#perr").textContent="Could not load plans ("+(e&&e.message?e.message:e)+"). If this keeps happening, tell support the walled garden may be blocking cesspro-wifi.cesspronet-wifi.workers.dev."})}
 boot(1);
 
 function liveGw(){for(var k in GW)if(GW[k]&&GW[k].enabled&&GW[k].public_key)return k;return null}
@@ -105,7 +105,7 @@ q("#paynow").onclick=function(){var gw=liveGw(),m=q("#omsg");if(!gw)return;
  order().then(function(r){
   if(!r.ok){m.className="err";m.textContent=msg(r.error);return}
   var oid=r.order_id,ref=oid+"-"+Date.now().toString(36).toUpperCase(),
-   ph=q("#oph").value.trim().replace(/[^\d+]/g,""),em=(ph.replace(/\D/g,"")||"customer")+"@sornix.com.ng";
+   ph=q("#oph").value.trim().replace(/[^\d+]/g,""),em=(ph.replace(/\D/g,"")||"customer")+"@cesspronet-wifi.workers.dev";
   var settle=function(){m.className="muted";m.textContent="Confirming payment…";
    post({action:"verifyPayment",order_id:oid,gateway:gw,reference:ref}).then(function(v){
     if(v.ok){m.className="ok";m.textContent="Payment confirmed. Your plan activates within about a minute.";
