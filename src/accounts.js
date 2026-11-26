@@ -24,7 +24,10 @@ export async function ensureAccounts(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS sessions (tok_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, role TEXT NOT NULL, via TEXT NOT NULL DEFAULT 'password', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)"),
     db.prepare("CREATE TABLE IF NOT EXISTS user_links (user_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (kind, ref))"),
-    db.prepare("CREATE INDEX IF NOT EXISTS idx_links_user ON user_links(user_id, created_at)")
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_links_user ON user_links(user_id, created_at)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS change_requests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, email TEXT NOT NULL, changes TEXT NOT NULL DEFAULT '{}', new_pass_hash TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', admin_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, decided_at TEXT, decided_by TEXT)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_chg_user ON change_requests(user_id, created_at)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_chg_status ON change_requests(status, created_at)")
   ]);
   for (const [col, def] of [["lodge_id", "TEXT NOT NULL DEFAULT 'main'"], ["room", "TEXT NOT NULL DEFAULT ''"]]) {
     const cols = (await db.prepare("PRAGMA table_info(users)").all()).results || [];
@@ -150,8 +153,10 @@ export async function accountRoute(action, ctx) {
     case "resetPassword": return await resetPassword(lib, db, env, b);
     case "signOut": return await signOut(lib, db, env, b);
     case "accountMe": return await accountMe(lib, db, env, b);
-    case "updateProfile": return await updateProfile(lib, db, env, b);
-    case "setPassword": return await setPassword(lib, db, env, b);
+    case "updateProfile": case "setPassword":
+      return lib.err("approval_required", "Account details and passwords can only be changed after staff approve a request. Send a change request from your account page.");
+    case "requestChange": return await requestChange(lib, db, env, b);
+    case "cancelChange": return await cancelChange(lib, db, b);
   }
   return null;
 }
@@ -176,7 +181,7 @@ async function signUp(lib, db, env, b) {
   await lib.run(db, "INSERT INTO users(id,email,name,phone,pass_hash,role,created_at,lodge_id,room) VALUES(?1,?2,?3,?4,?5,'customer',?6,?7,?8)", id, email, name, phone, await hashPassword(pw), lib.nowIso(), lodgeId, room);
   await noteFailure(lib, db, key);                       // counts towards the per-connection sign-up limit
   await lib.audit(db, email, "signUp", "customer account created");
-  lib.notify(env, "\u{1F464} New customer: " + name + " <" + email + "> " + phone + " lodge " + lodgeId + (room ? " room " + room : ""));
+  await lib.notify(env, "\u{1F464} New customer: " + name + " <" + email + "> " + phone + " lodge " + lodgeId + (room ? " room " + room : ""));
   const user = { id, email, name, phone, lodge_id: lodgeId, room, role: "customer" };
   return loginResult(lib, await makeSession(lib, db, env, user, "customer", "password"), user, "customer");
 }
@@ -205,17 +210,17 @@ async function forgotPassword(lib, db, env, b) {
   const key = "code:" + email;
   if (await throttled(lib, db, "codesend:" + email, 5)) return lib.err("too_many_attempts", "Too many codes requested for this email. Wait 15 minutes and try again.");
   const admin = isAdminEmail(lib, env, email);
-  const u = await lib.one(db, "SELECT id FROM users WHERE email=?1", email);
+  const u = await lib.one(db, "SELECT * FROM users WHERE email=?1", email);
   if (!admin && !u) return generic;                        // never reveal which emails have accounts
-  if (!admin && !(env.RESEND_API_KEY && env.MAIL_FROM)) return lib.err("email_not_configured", "Password reset by email is not switched on yet. Please contact support to reset your password.");
+  if (!admin && !(env.RESEND_API_KEY && env.MAIL_FROM) && !(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID)) return lib.err("email_not_configured", "Password reset by email is not switched on yet. Please contact support to reset your password.");
   await noteFailure(lib, db, "codesend:" + email);
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
   await lib.run(db, "INSERT INTO otp(email,code_hash,expires_at,attempts,sends,sent_at) VALUES(?1,?2,?3,0,1,?4) ON CONFLICT(email) DO UPDATE SET code_hash=?2,expires_at=?3,attempts=0,sent_at=?4",
     key, await lib.sha256((env.OTP_SALT || "dev") + "|reset|" + email + "|" + code), lib.nowMs() + CODE_TTL_MS, lib.nowMs());
   const text = "Your CessproNet " + (admin ? "staff " : "") + "code is " + code + ". It works for 15 minutes. If you did not ask for it, ignore this message.";
-  if (!(await sendMail(lib, env, email, "Your CessproNet code " + code, text)) && admin) {
+  if (!((env.RESEND_API_KEY && env.MAIL_FROM) ? await sendMail(lib, env, email, "Your CessproNet code " + code, text) : false)) {
     // staff fallback: same channels the old admin sign-in used (Telegram, then the Worker log)
-    if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) lib.notify(env, email + " - " + text); else console.log("[CODE] " + email + " -> " + code);
+    if (!admin && u && u.phone && typeof lib.sendSms === "function") { try { await lib.sendSms(db, env, u.phone, text, "reset"); } catch (e) {} } if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) await lib.notify(env, (admin ? "" : "Customer " + ((u && u.name) || "") + " " + ((u && u.phone) || "") + " - ") + email + " - " + text); else console.log("[CODE] " + email + " -> " + code);
   }
   return generic;
 }
@@ -267,37 +272,102 @@ async function accountMe(lib, db, env, b) {
     } catch (e) { codes = []; }
   }
   const lodge = await lib.one(db, "SELECT id,name FROM lodges WHERE id=?1", me.lodge_id || "main");
-  return lib.json({ ok: true, user: pubUser(me), orders, codes, lodge });
+  let requests = [];
+  if (me.role === "customer") requests = (await lib.q(db, "SELECT id,changes,new_pass_hash,status,admin_note,created_at,decided_at FROM change_requests WHERE user_id=?1 ORDER BY created_at DESC LIMIT 10", me.id)).map(r => ({ id: r.id, changes: safeJson(r.changes), password: !!r.new_pass_hash, status: r.status, note: r.admin_note, created_at: r.created_at, decided_at: r.decided_at }));
+  return lib.json({ ok: true, user: pubUser(me), orders, codes, lodge, requests });
 }
 
-async function updateProfile(lib, db, env, b) {
+const safeJson = t => { try { return JSON.parse(t || "{}"); } catch (e) { return {}; } };
+
+// Customers cannot edit their own credentials. They send a request; staff approve or reject it in admin.
+async function requestChange(lib, db, env, b) {
   const me = b.__user;
-  if (!me) return lib.err("unauthorized", "Your session has ended. Sign in again.");
-  const name = cleanName(b.name), phone = cleanPhone(b.phone);
-  if (!name) return lib.err("invalid_name", "Enter your name.");
-  if (phone && !/^\+?\d{7,15}$/.test(phone)) return lib.err("invalid_phone", "That phone number does not look right. Use digits only, or leave it empty.");
-  let lodgeId = me.lodge_id || "main";
-  if (b.lodge_id !== undefined && String(b.lodge_id).trim()) {
-    const lg = await lib.one(db, "SELECT id FROM lodges WHERE id=?1 AND active=1", String(b.lodge_id).trim().toLowerCase());
-    if (!lg) return lib.err("invalid_lodge", "That lodge is not available. Choose your lodge from the list.");
-    lodgeId = lg.id;
+  if (!me || me.role !== "customer") return lib.err("unauthorized", "Your session has ended. Sign in again.");
+  const pending = await lib.one(db, "SELECT id FROM change_requests WHERE user_id=?1 AND status='pending'", me.id);
+  if (pending) return lib.err("request_pending", "You already have a request waiting for staff. Wait for the decision, or cancel it first.");
+  const changes = {};
+  if (b.name !== undefined) {
+    const v = cleanName(b.name);
+    if (!v) return lib.err("invalid_name", "Enter your full name.");
+    if (v !== (me.name || "")) changes.name = { from: me.name || "", to: v };
   }
-  const room = b.room !== undefined ? cleanRoom(b.room) : (me.room || "");
-  await lib.run(db, "UPDATE users SET name=?1,phone=?2,lodge_id=?4,room=?5 WHERE id=?3", name, phone, me.id, lodgeId, room);
-  return lib.json({ ok: true, user: pubUser({ ...me, name, phone, lodge_id: lodgeId, room }) });
+  if (b.phone !== undefined) {
+    const v = cleanPhone(b.phone);
+    if (v && !/^\+?\d{7,15}$/.test(v)) return lib.err("invalid_phone", "That phone number does not look right. Use digits only.");
+    if (v !== (me.phone || "")) changes.phone = { from: me.phone || "", to: v };
+  }
+  if (b.lodge_id !== undefined && String(b.lodge_id).trim()) {
+    const lg = await lib.one(db, "SELECT id,name FROM lodges WHERE id=?1 AND active=1", String(b.lodge_id).trim().toLowerCase());
+    if (!lg) return lib.err("invalid_lodge", "That lodge is not available. Choose your lodge from the list.");
+    if (lg.id !== (me.lodge_id || "main")) {
+      const old = await lib.one(db, "SELECT name FROM lodges WHERE id=?1", me.lodge_id || "main");
+      changes.lodge_id = { from: (old && old.name) || me.lodge_id || "main", to: lg.name, id: lg.id };
+    }
+  }
+  if (b.room !== undefined) {
+    const v = cleanRoom(b.room);
+    if (v !== (me.room || "")) changes.room = { from: me.room || "", to: v };
+  }
+  let passHash = "";
+  if (b.password) {
+    const pw = String(b.password);
+    if (pw.length < 8 || pw.length > 72) return lib.err("invalid_password", "Choose a password of 8 to 72 characters.");
+    const u = await lib.one(db, "SELECT pass_hash FROM users WHERE id=?1", me.id);
+    if (u && u.pass_hash && !(await checkPassword(lib, String(b.current || ""), u.pass_hash))) return lib.err("invalid_credentials", "Your current password is not right.");
+    passHash = await hashPassword(pw);   // only the hash is stored, never the password
+  }
+  if (!Object.keys(changes).length && !passHash) return lib.err("no_change", "Nothing is different from your current details.");
+  const id = "CR" + lib.randHex(5).toUpperCase();
+  await lib.run(db, "INSERT INTO change_requests(id,user_id,email,changes,new_pass_hash,status,created_at) VALUES(?1,?2,?3,?4,?5,'pending',?6)", id, me.id, me.email, JSON.stringify(changes), passHash, lib.nowIso());
+  await lib.audit(db, me.email, "change_requested", id + " " + Object.keys(changes).concat(passHash ? ["password"] : []).join(","));
+  await lib.notify(env, "\u{1F4DD} Change request " + id + " from " + (me.name || me.email) + ": " + Object.keys(changes).concat(passHash ? ["password"] : []).join(", ") + ". Review it in admin \u2192 Change requests.");
+  return lib.json({ ok: true, id });
 }
 
-async function setPassword(lib, db, env, b) {
+async function cancelChange(lib, db, b) {
   const me = b.__user;
   if (!me) return lib.err("unauthorized", "Your session has ended. Sign in again.");
-  const pw = String(b.password || "");
-  if (pw.length < 8 || pw.length > 72) return lib.err("invalid_password", "Choose a password of 8 to 72 characters.");
-  const u = await lib.one(db, "SELECT pass_hash FROM users WHERE id=?1", me.id);
-  if (u && u.pass_hash && !(await checkPassword(lib, String(b.current || ""), u.pass_hash))) return lib.err("invalid_credentials", "Your current password is not right.");
-  await lib.run(db, "UPDATE users SET pass_hash=?1 WHERE id=?2", await hashPassword(pw), me.id);
-  const keep = await tokenHash(lib, env, String(b.token));
-  await lib.run(db, "DELETE FROM sessions WHERE user_id=?1 AND tok_hash!=?2", me.id, keep);   // other devices are signed out
-  await lib.audit(db, me.email, "setPassword", me.role);
+  await lib.run(db, "DELETE FROM change_requests WHERE id=?1 AND user_id=?2 AND status='pending'", String(b.id || ""), me.id);
+  return lib.json({ ok: true });
+}
+
+// ------------------------------------------------------------------ admin: change requests
+export async function adminChanges(lib, db, b) {
+  await ensureAccounts(db);
+  const st = b.status === "all" ? "" : (b.status || "pending");
+  const rows = await lib.q(db, "SELECT c.id,c.user_id,c.email,c.changes,c.new_pass_hash,c.status,c.admin_note,c.created_at,c.decided_at,c.decided_by,u.name,u.phone FROM change_requests c LEFT JOIN users u ON u.id=c.user_id " + (st ? "WHERE c.status=?1 " : "WHERE ?1='' ") + "ORDER BY c.created_at DESC LIMIT 200", st);
+  const pending = (await lib.one(db, "SELECT COUNT(*) c FROM change_requests WHERE status='pending'")).c;
+  return lib.json({ ok: true, pending, requests: rows.map(r => ({ id: r.id, email: r.email, name: r.name || "", phone: r.phone || "", changes: safeJson(r.changes), password: !!r.new_pass_hash, status: r.status, note: r.admin_note, created_at: r.created_at, decided_at: r.decided_at, decided_by: r.decided_by })) });
+}
+export async function adminChangeDecide(lib, db, b, who) {
+  await ensureAccounts(db);
+  const r = await lib.one(db, "SELECT * FROM change_requests WHERE id=?1", String(b.id || ""));
+  if (!r) return lib.err("not_found", "That request no longer exists.");
+  if (r.status !== "pending") return lib.err("already_done", "That request was already " + r.status + ".");
+  const note = String(b.note || "").trim().slice(0, 200);
+  if (b.decision === "reject") {
+    await lib.run(db, "UPDATE change_requests SET status='rejected',admin_note=?1,decided_at=?2,decided_by=?3,new_pass_hash='' WHERE id=?4", note, lib.nowIso(), who, r.id);
+    await lib.audit(db, who, "change_rejected", r.email + " " + r.id);
+    return lib.json({ ok: true });
+  }
+  if (b.decision !== "approve") return lib.err("bad_op");
+  const u = await lib.one(db, "SELECT id,role FROM users WHERE id=?1", r.user_id);
+  if (!u) return lib.err("not_found", "That account no longer exists.");
+  const c = safeJson(r.changes), sets = [], vals = [];
+  const add = (col, v) => { vals.push(v); sets.push(col + "=?" + vals.length); };
+  if (c.name) add("name", cleanName(c.name.to));
+  if (c.phone) add("phone", cleanPhone(c.phone.to));
+  if (c.room) add("room", cleanRoom(c.room.to));
+  if (c.lodge_id) {
+    const lg = await lib.one(db, "SELECT id FROM lodges WHERE id=?1 AND active=1", c.lodge_id.id);
+    if (!lg) return lib.err("invalid_lodge", "The lodge they asked for is no longer available. Reject this request.");
+    add("lodge_id", lg.id);
+  }
+  if (r.new_pass_hash) add("pass_hash", r.new_pass_hash);
+  if (sets.length) { vals.push(u.id); await lib.run(db, "UPDATE users SET " + sets.join(",") + " WHERE id=?" + vals.length, ...vals); }
+  if (r.new_pass_hash) await lib.run(db, "DELETE FROM sessions WHERE user_id=?1", u.id);   // password changed: sign out every device
+  await lib.run(db, "UPDATE change_requests SET status='approved',admin_note=?1,decided_at=?2,decided_by=?3,new_pass_hash='' WHERE id=?4", note, lib.nowIso(), who, r.id);
+  await lib.audit(db, who, "change_approved", r.email + " " + r.id);
   return lib.json({ ok: true });
 }
 

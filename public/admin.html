@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d14"><meta name="robots" content="noindex"><title>CessproNet Admin</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d14"><meta name="robots" content="noindex"><title>Cesspronet Admin</title>
 <!-- cessprnet-admin -->
 <style>
 :root{--bg:#0b0d14;--side:#0e1119;--surf:#131723;--surf2:#181d2b;--line:#232a3b;--line2:#2e374d;--ink:#e8ebf5;--mut:#8b94ae;--blue:#6aa8ff;--blue-d:#3d7be0;--ok:#4ade80;--err:#ff7b72;--warn:#fbbf24;--r:12px;--sw:264px;--sr:68px}
@@ -137,7 +137,7 @@ function out(){var t=T;T=null;D=null;try{localStorage.removeItem("sx_session");s
 function go(t){tab=t;ed=null;try{history.replaceState(null,"","#"+t)}catch(e){location.hash=t}q("#shell").classList.remove("open");render();window.scrollTo(0,0)}
 
 // ---------------- sign in ----------------
-function loginView(){var em=h("input",{type:"email",placeholder:"Admin email",autocomplete:"username"}),otp=h("input",{inputMode:"numeric",maxLength:4,placeholder:"4-digit code",hidden:true}),m=h("p",{className:"muted"}),b=h("button",{className:"p",style:"width:100%;margin:8px 0 0"},"Send code");
+function loginView(){var em=h("input",{type:"email",placeholder:"Admin email",autocomplete:"username"}),otp=h("input",{inputMode:"numeric",maxLength:6,placeholder:"6-digit code",hidden:true}),m=h("p",{className:"muted"}),b=h("button",{className:"p",style:"width:100%;margin:8px 0 0"},"Send code");
  b.onclick=async function(){m.className="muted";
   if(otp.hidden){m.textContent="Sending…";var r=await api("sendOtp",{email:em.value});if(r.ok){otp.hidden=false;em.disabled=true;b.textContent="Verify code";m.textContent="If this email is an admin, a code was sent. It lasts 5 minutes.";otp.focus()}else{m.className="err";m.textContent=r.message||(r.error==="too_many_attempts"?"Too many codes requested. Wait 15 minutes, then try again.":r.error==="network"?"Cannot reach the server - check your internet connection.":"Could not send the code ("+(r.error||"unknown")+") - try again.")}}
   else{var r2=await api("verifyOtp",{email:em.value,otp:otp.value});if(r2.ok){T=r2.token;try{sessionStorage.setItem("sxt",T)}catch(e){}load()}else{m.className="err";m.textContent=r2.message||"Wrong or expired code. Reload this page to request a new one."}}};
@@ -147,21 +147,21 @@ function loginView(){var em=h("input",{type:"email",placeholder:"Admin email",au
 var IC={lodges:"M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5M9 11h.01M15 11h.01",dash:"M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10",sessions:"M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M21 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8",
  router:"M4 14h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM7 17.5h.01M11 17.5h.01M8 10a6 6 0 0 1 8 0M5.5 7a10 10 0 0 1 13 0",
  wifi:"M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01",wl:"M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4",
- customers:"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+ changes:"M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",customers:"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
  orders:"M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0",vouchers:"M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14",
  plans:"M4 6h16M4 12h16M4 18h10",stock:"M21 8l-9-5-9 5 9 5zM3 8v8l9 5 9-5V8M12 13v8",gateways:"M2 7h20v12H2zM2 11h20M6 16h3",settings:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
  banners:"M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M8.5 9.5h.01",log:"M12 8v4l3 2M21 12a9 9 0 1 1-3-6.7M21 4v5h-5",menu:"M4 6h16M4 12h16M4 18h16",panel:"M3 4h18v16H3zM9 4v16",out:"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"};
 var svg=function(k){var s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");var p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",IC[k]||"");s.append(p);return s};
 var NAV=[["Overview",[["dash","Dashboard","Live numbers and customer follow-up list"],["sessions","Active users","Everyone logged into the hotspot right now"]]],
  ["Network",[["lodges","Lodges","Each lodge has its own router, plans, codes and customers"],["router","Router setup","Connect your MikroTik, check the sync and fix problems"]]],
- ["Sales",[["orders","Orders","Approve bank transfers and manage customer access"],["customers","Customers","People with an account, and whether an account is needed to buy"],["vouchers","Vouchers","Generate, print and track voucher PINs"],["plans","Plans","Prices, speeds and validity"],["stock","Code stock","Pre-bought codes sold through the buy-code page"]]],
+ ["Sales",[["orders","Orders","Approve bank transfers and manage customer access"],["customers","Customers","People with an account, and whether an account is needed to buy"],["changes","Change requests","Approve or decline customer detail and password changes"],["vouchers","Vouchers","Generate, print and track voucher PINs"],["plans","Plans","Prices, speeds and validity"],["stock","Code stock","Pre-bought codes sold through the buy-code page"]]],
  ["Settings",[["gateways","Payments","Paystack, Flutterwave, webhooks and SMS"],["settings","Branding and bank","Site name, logo, support numbers, bank details"]]],
  ["System",[["log","Activity log","Every admin action and automatic approval"]]]],P={};
 var META={};NAV.forEach(function(g){g[1].forEach(function(i){META[i[0]]=i})});
 function sideCollapsed(){try{return localStorage.getItem("sxside")==="1"}catch(e){return false}}
 function drawSide(){var s=q("#side");s.textContent="";var st=D.stats||{};
  var tgl=h("button",{className:"tg dk",title:"Collapse or expand the menu","aria-label":"Collapse or expand the menu",on:{click:function(){var c=q("#shell").classList.toggle("collapsed");try{localStorage.setItem("sxside",c?"1":"0")}catch(e){}}}},svg("panel"));
- s.append(h("div",{className:"brand"},h("div",{className:"logo"},((D.settings.site_name||"C")+"").charAt(0).toUpperCase()),h("div",{},h("b",{},D.settings.site_name||"CessproNet"),h("small",{},"Admin console")),tgl));
+ s.append(h("div",{className:"brand"},h("div",{className:"logo"},((D.settings.site_name||"C")+"").charAt(0).toUpperCase()),h("div",{},h("b",{},D.settings.site_name||"Cesspronet"),h("small",{},"Admin console")),tgl));
  var nav=h("nav",{});
  NAV.forEach(function(g){var items=g[1];if(!items.length)return;
   nav.append(h("div",{className:"ng"},g[0]));
@@ -179,7 +179,7 @@ function render(){clearInterval(pollT);clearInterval(tickT);pollT=tickT=null;
  var app=q("#app");app.textContent="";
  if(!D){app.append(h("p",{className:"muted"},"Loading…"));return}
  if(!META[tab])tab="dash";
- drawSide();var m=META[tab]||META.dash;q("#ttl").textContent=m[1];q("#sub").textContent=m[2];document.title=m[1]+" · "+(D.settings.site_name||"CessproNet")+" admin";
+ drawSide();var m=META[tab]||META.dash;q("#ttl").textContent=m[1];q("#sub").textContent=m[2];document.title=m[1]+" · "+(D.settings.site_name||"Cesspronet")+" admin";
  var on=!!(D.stats&&D.stats.router_online),rp=q("#rpill");rp.className="pill "+(on?"g":"r");rp.lastChild.textContent=on?"Router online":"Router offline";
  app.append(P[tab]())}
 function table(head,rows){return h("div",{className:"scroll"},h("table",{},h("thead",{},h("tr",{},head.map(function(x){return h("th",{},x)}))),h("tbody",{},rows)))}
@@ -288,7 +288,7 @@ P.orders=function(){var setO=function(o,s){act("updateOrder",{order_id:o.order_i
   h("div",{className:"bar"},btn("Refresh",load),btn("Approve all pending",async function(){if(!confirm("Approve every order currently waiting?"))return;var r=await act("bulkOrders",{status:"approved"});if(r)flash("Approved "+r.count)},1)),f,wrap)};
 
 // ---------------- Vouchers ----------------
-var SLIP_DEF="========================================\n        CESSPRONET WIFI DATA          \n      High-Speed Interne      \n========================================\nBatch:              {batch}\n\nVoucher Pin:        {pin}\n\nAllocated Data/Time : {data_time}\nRate / Price        : \u20A6{price}\nStatus              : {status}\n\n----------------------------------------\n* Enter login details on the browser page.\n* Timer starts upon first login.\n* Unused time is non-refundable.\n========================================";
+var SLIP_DEF="========================================\n        CESSPRONET DATA          \n      High-Speed Interne      \n========================================\nBatch:              {batch}\n\nVoucher Pin:        {pin}\n\nAllocated Data/Time : {data_time}\nRate / Price        : \u20A6{price}\nStatus              : {status}\n\n----------------------------------------\n* Enter login details on the browser page.\n* Timer starts upon first login.\n* Unused time is non-refundable.\n========================================";
 P.vouchers=function(){var plans=D.plans.filter(function(p){return p.active}),
  ps=sel(plans.map(function(p){return [p.plan_id,p.name+" — "+money(p.price)]}),plans[0]&&plans[0].plan_id),
  cnt=h("input",{type:"number",value:10,min:1,max:200}),outbox=h("div",{});
@@ -405,7 +405,7 @@ P.plans=function(){var e=ed||{plan_id:"",name:"",price:"",validity:"1d",rate_lim
    h("td",{},btn("Edit",function(){ed=p;render()}),btn("Delete",function(){if(confirm("Delete plan "+p.plan_id+"?"))act("updatePlan",{op:"delete",plan:{plan_id:p.plan_id}})})))})))};
 
 // ---------------- Payments ----------------
-P.gateways=function(){var f={},sf={tk:h("input",{type:"password",autocomplete:"off",value:D.settings.sms_token||"",placeholder:"Paste API-x token"}),sd:h("input",{value:D.settings.sms_sender||"CessproNet"}),fee:h("input",{type:"number",value:D.settings.sms_fee||10,min:0}),bt:h("textarea",{rows:2},D.settings.sms_bank_template||""),tp:h("input",{placeholder:"08031234567"}),wh:h("input",{type:"password",autocomplete:"off",value:D.settings.flw_webhook_hash||"",placeholder:"Webhook secret hash"})};
+P.gateways=function(){var f={},sf={tk:h("input",{type:"password",autocomplete:"off",value:D.settings.sms_token||"",placeholder:"Paste API-x token"}),sd:h("input",{value:D.settings.sms_sender||"Cesspronet"}),fee:h("input",{type:"number",value:D.settings.sms_fee||10,min:0}),bt:h("textarea",{rows:2},D.settings.sms_bank_template||""),tp:h("input",{placeholder:"08031234567"}),wh:h("input",{type:"password",autocomplete:"off",value:D.settings.flw_webhook_hash||"",placeholder:"Webhook secret hash"})};
  return h("div",{},h("p",{className:"muted"},"Paystack is the main way customers pay. Turn it on, paste your public and secret keys, then press Save. Every payment is checked with Paystack on the server before a plan or code is released. Leave a secret key blank to keep the one already saved."),
  D.gateways.filter(function(g){return g.gateway!=="monnify"}).sort(function(x,y){return(y.gateway==="paystack")-(x.gateway==="paystack")}).map(function(g){var x=f[g.gateway]={en:h("input",{type:"checkbox",checked:g.enabled}),pk:h("input",{value:g.public_key,placeholder:"Public key"}),sk:h("input",{type:"password",autocomplete:"off",placeholder:g.from_env?"Secret set in Cloudflare (overrides this box)":g.secret_set?"Secret key saved":"Secret key"})};
   return h("div",{className:"card"},h("h2",{},g.gateway.charAt(0).toUpperCase()+g.gateway.slice(1)),h("label",{className:"chk"},x.en,"Enabled"),x.pk,x.sk)}),
@@ -461,6 +461,21 @@ P.customers=function(){var box=h("div",{},h("p",{className:"muted"},"Loading cus
     btn(need?"Turn off":"Turn on",async function(){var x=await api("saveSettings",{settings:{require_account:need?"0":"1"}});if(x.ok){flash("Saved");await load();draw()}else flash(x.message||"Failed",1)},!need)),
    h("div",{className:"card"},h("h2",{},"Accounts"),h("p",{className:"muted"},"Staff and customers share one sign-in page but have separate accounts. Staff are set with the ADMIN_EMAILS secret."),
     si,r.users.length?table(["Name","Email","Phone","Lodge","Room","Purchases","Last sign-in",""],rows):h("p",{className:"muted"},term?"No accounts match that search.":"No accounts yet. They appear here when customers sign up.")))};
+ draw();return box};
+
+P.changes=function(){var box=h("div",{},h("p",{className:"muted"},"Loading requests…")),mode="pending";
+ var LB={name:"Name",phone:"Phone",lodge_id:"Lodge",room:"Room"};
+ var draw=async function(){var r=await api("adminChanges",{status:mode});if(!r.ok){box.textContent=r.message||"Could not load requests.";return}
+  var decide=async function(q,dec){var note="";if(dec==="reject"){note=prompt("Reason for declining (shown to the customer):","")||""}else if(!confirm("Approve this change for "+q.email+"?"))return;
+   var x=await api("adminChangeDecide",{id:q.id,decision:dec,note:note});if(x.ok){flash(dec==="approve"?"Approved and applied":"Declined");draw()}else flash(x.message||"Failed",1)};
+  var rows=r.requests.map(function(q){var ch=Object.keys(q.changes).map(function(k){return LB[k]+": "+(q.changes[k].from||"-")+" → "+(q.changes[k].to||"-")});if(q.password)ch.push("Password change");
+   return h("tr",{},h("td",{},(q.name||"-")+" ("+q.email+")"),h("td",{},ch.join("; ")),h("td",{},String(q.created_at).slice(0,16).replace("T"," ")),
+    h("td",{},q.status==="pending"?"Pending":q.status==="approved"?"Approved":"Declined"),
+    h("td",{},q.status==="pending"?h("span",{},btn("Approve",function(){decide(q,"approve")}),btn("Decline",function(){decide(q,"reject")},1)):(q.decided_by||"")))});
+  var tabs=h("div",{},btn("Pending ("+r.pending+")",function(){mode="pending";draw()},mode!=="pending"),btn("History",function(){mode="all";draw()},mode!=="all"));
+  box.textContent="";
+  box.append(h("div",{className:"card"},h("h2",{},"Change requests"),h("p",{className:"muted"},"Customers cannot edit their name, phone, lodge, room or password. They send a request and the change applies only when you approve it."),tabs,
+   r.requests.length?table(["Customer","Requested change","Sent","Status",""],rows):h("p",{className:"muted"},mode==="pending"?"No requests waiting.":"No requests yet.")))};
  draw();return box};
 
 // ---------------- Lodges ----------------

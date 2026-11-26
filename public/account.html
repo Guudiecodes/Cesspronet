@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en"><head><script src="/shield.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070c19">
@@ -83,40 +83,77 @@
 
   function field(id, label, type, val, ac) { return [el("label", { htmlFor: id }, label), el("div", { className: "fld" }, el("input", { id: id, type: type || "text", value: val || "", autocomplete: ac || "off", style: "padding-left:12px" }))]; }
 
+  var RS = { pending: ["Waiting for staff", "warn"], approved: ["Approved", "ok"], rejected: ["Declined", "err"] };
+  var LBL = { name: "Name", phone: "Phone", lodge_id: "Lodge", room: "Room" };
+  function reqList() {
+    var list = DATA.requests || [];
+    if (!list.length) return null;
+    var ul = el("ul", { className: "list" });
+    list.forEach(function (q) {
+      var st = RS[q.status] || [q.status, ""], parts = Object.keys(q.changes || {}).map(function (k) { return LBL[k] + ": " + (q.changes[k].from || "-") + " \u2192 " + (q.changes[k].to || "-"); });
+      if (q.password) parts.push("Password change");
+      ul.append(el("li", { className: "item" },
+        el("div", { className: "row" }, el("b", {}, "Request " + q.id), el("span", { className: "pill " + st[1] }, st[0])),
+        el("div", { className: "mut" }, parts.join(" \u00B7 ")),
+        el("div", { className: "mut" }, "Sent " + when(q.created_at) + (q.decided_at ? " \u00B7 Decided " + when(q.decided_at) : "")),
+        q.note ? el("div", {}, "Staff note: " + q.note) : null,
+        q.status === "pending" ? el("button", { type: "button", className: "btn alt sm", on: { click: function () { SX.post("cancelChange", { token: SX.token(), id: q.id }).then(function () { refresh(drawProfile); }); } } }, "Cancel request") : null));
+    });
+    return ul;
+  }
+  function refresh(then) { SX.post("accountMe", { token: SX.token() }).then(function (r) { if (r.ok) { ME = r.user; DATA = r; SX.save(SX.token(), ME); head(); } then(); }); }
+  function pendingNow() { return (DATA.requests || []).some(function (q) { return q.status === "pending"; }); }
+  function ro(label, val) { return el("div", { style: "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)" }, el("span", { className: "mut", style: "flex:0 0 auto" }, label), el("b", { style: "flex:1 1 auto;min-width:0;text-align:right;overflow-wrap:anywhere" }, val || "-")); }
+
   function drawProfile() {
     sel("tab-prof"); view.textContent = "";
+    var lodgeName = (DATA.lodge && DATA.lodge.name) || ME.lodge_id || "-";
+    view.append(el("div", { className: "card" }, el("h2", {}, "Your registered details"),
+      ro("Full name", ME.name), ro("Phone", ME.phone), ro("Lodge", lodgeName), ro("Room / flat", ME.room), ro("Email", ME.email),
+      el("p", { className: "hint" }, "These details are locked to protect your account. To change any of them, send a request below. Staff review it and the change applies only after approval.")));
     var lodgeSel = el("select", { id: "p-lodge", style: "width:100%;padding:12px" });
     fetch("/api?action=getLodges").then(function (r) { return r.json(); }).then(function (d) {
       (d.lodges || []).forEach(function (x) { var o = document.createElement("option"); o.value = x.id; o.textContent = x.name; if (x.id === (ME.lodge_id || "main")) o.selected = true; lodgeSel.appendChild(o); });
     }).catch(function () {});
-    var f = el("form", { className: "card", noValidate: true },
-      el("h2", {}, "Your details"),
-      field("p-name", "Full name", "text", ME.name, "name"), field("p-phone", "Phone", "tel", ME.phone, "tel"), el("label", { htmlFor: "p-lodge" }, "Lodge"), lodgeSel, field("p-room", "Room / flat (optional)", "text", ME.room || "", "off"),
-      el("label", {}, "Email"), el("p", { className: "mut", style: "margin:4px 0" }, ME.email),
-      el("button", { className: "btn", type: "submit" }, "Save details"), msgEl());
-    f.addEventListener("submit", function (e) {
-      e.preventDefault();
-      SX.post("updateProfile", { token: SX.token(), name: $("p-name").value, phone: $("p-phone").value, lodge_id: lodgeSel.value, room: $("p-room").value }).then(function (r) {
-        if (!r.ok) return setMsg(r.message, "err");
-        ME = r.user; SX.save(SX.token(), ME); head(); setMsg("Saved.", "ok");
+    if (pendingNow()) {
+      view.append(el("div", { className: "card" }, el("h2", {}, "Request in progress"), el("p", { className: "mut" }, "You have a change request waiting for staff. You can send another once it is decided.")));
+    } else {
+      var f = el("form", { className: "card", noValidate: true },
+        el("h2", {}, "Request a change"),
+        el("p", { className: "mut" }, "Edit only what needs to change."),
+        field("p-name", "Full name", "text", ME.name, "name"), field("p-phone", "Phone", "tel", ME.phone, "tel"),
+        el("label", { htmlFor: "p-lodge" }, "Lodge"), lodgeSel, field("p-room", "Room / flat", "text", ME.room || "", "off"),
+        el("button", { className: "btn", type: "submit" }, "Send request to staff"), msgEl());
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        SX.post("requestChange", { token: SX.token(), name: $("p-name").value, phone: $("p-phone").value, lodge_id: lodgeSel.value, room: $("p-room").value }).then(function (r) {
+          if (!r.ok) return setMsg(r.message, "err");
+          refresh(drawProfile);
+        });
       });
-    });
-    view.append(f);
+      view.append(f);
+    }
+    var rl = reqList();
+    if (rl) { view.append(el("h2", { style: "margin-top:22px" }, "Your requests"), rl); }
   }
 
   function drawSecurity() {
     sel("tab-sec"); view.textContent = "";
+    if (pendingNow()) {
+      view.append(el("div", { className: "card" }, el("h2", {}, "Request in progress"), el("p", { className: "mut" }, "A change request is already waiting for staff. See it under Profile.")));
+      return;
+    }
     var f = el("form", { className: "card", noValidate: true },
-      el("h2", {}, "Change password"),
+      el("h2", {}, "Request a password change"),
       field("s-cur", "Current password", "password", "", "current-password"), field("s-new", "New password (8 or more characters)", "password", "", "new-password"),
-      el("button", { className: "btn", type: "submit" }, "Change password"), msgEl(),
-      el("p", { className: "hint" }, "Changing your password signs you out on your other devices."));
+      el("button", { className: "btn", type: "submit" }, "Send request to staff"), msgEl(),
+      el("p", { className: "hint" }, "Your password changes only after staff approve. You are signed out on every device when it is approved. Forgot your password? Use Forgot password on the sign-in page."));
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       if ($("s-new").value.length < 8) return setMsg("Choose a password of at least 8 characters.", "err");
-      SX.post("setPassword", { token: SX.token(), current: $("s-cur").value, password: $("s-new").value }).then(function (r) {
+      SX.post("requestChange", { token: SX.token(), current: $("s-cur").value, password: $("s-new").value }).then(function (r) {
         if (!r.ok) return setMsg(r.message, "err");
-        $("s-cur").value = $("s-new").value = ""; setMsg("Password changed.", "ok");
+        refresh(drawProfile);
       });
     });
     view.append(f);

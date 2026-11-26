@@ -1,8 +1,8 @@
 import { routerAdmin, routerSetup } from "./router-admin.js";
-import { accountRoute, attachUser, sessionUser, accountRequired, linkOrder, linkStockSale, adminCustomers, adminCustomerOp, ensureAccounts } from "./accounts.js";
+import { accountRoute, attachUser, sessionUser, accountRequired, linkOrder, linkStockSale, adminCustomers, adminCustomerOp, adminChanges, adminChangeDecide, ensureAccounts } from "./accounts.js";
 
 /**
- * CessproNet WiFi - Cloudflare Worker (free plan) + D1 (free plan)
+ * Cesspronet WiFi - Cloudflare Worker (free plan) + D1 (free plan)
  * Drop-in replacement for the old Google Apps Script backend.
  *
  * Public API (same contract as the Apps Script web app, so existing pages work unchanged):
@@ -97,7 +97,7 @@ async function sendSms(db, env, to, message, tag) {
   if (!phone) return { ok: false, error: "invalid_phone", message: "Cannot send the SMS: '" + String(to || "").trim() + "' is not a valid Nigerian phone number (use e.g. 08031234567)." };
   const fd = new FormData();
   fd.append("token", token);
-  fd.append("sender", String(s.sms_sender || "").trim() || "CessproNet");
+  fd.append("sender", String(s.sms_sender || "").trim() || "Cesspronet");
   fd.append("to", phone);
   fd.append("message", String(message).slice(0, 800));
   fd.append("type", "0");       // plain text
@@ -338,7 +338,7 @@ async function seed(db) {
   const n = await one(db, "SELECT COUNT(*) c FROM settings");
   if (n && n.c > 0) return;
   const defs = {
-    site_name: "CessproNet WiFi",
+    site_name: "Cesspronet",
     site_description: "Fast, fair neighbourhood WiFi",
     welcome_text: "Sign in or buy a plan to get online.",
     login_rules_text: "HOW IT WORKS\n1. Pick a plan, pay by bank transfer or card - you are connected in about a minute.\n2. Your plan runs for its full duration on this device (speed as listed).\n3. Have a voucher PIN? Use the Voucher PIN tab.\n4. Phone account: sign in with your phone number + password on any device.\n5. When your time ends you will be brought back here to re-buy in one tap.",
@@ -348,11 +348,11 @@ async function seed(db) {
     support_phone: "", whatsapp_phone: "",
     outlets: "", bank_details: "",
     bank_template: "I want to buy {plan} (NGN {price}) for {identifier}. Please send bank transfer details.",
-    sms_sender: "CessproNet", sms_fee: "10", sms_token: "",
+    sms_sender: "Cesspronet", sms_fee: "10", sms_token: "",
     sms_bank_template: "{site} bank transfer details: {bank_details} Quote your order ID when paying. Support: {support}",
     sms_receipt_template: "{site}: payment of NGN {amount} received for {plan}. Login: {identifier}, valid {validity}. Order {order}. Support: {support}",
     sms_active_template: "{site}: your {plan} plan is ACTIVE. Login: {identifier}, valid {validity}. Order {order}. Support: {support}",
-    voucher_slip_template: "========================================\n        CESSPRONET WIFI DATA          \n      High-Speed Interne      \n========================================\nBatch:              {batch}\n\nVoucher Pin:        {pin}\n\nAllocated Data/Time : {data_time}\nRate / Price        : \u20A6{price}\nStatus              : {status}\n\n----------------------------------------\n* Enter login details on the browser page.\n* Timer starts upon first login.\n* Unused time is non-refundable.\n========================================",
+    voucher_slip_template: "========================================\n        CESSPRONET DATA          \n      High-Speed Interne      \n========================================\nBatch:              {batch}\n\nVoucher Pin:        {pin}\n\nAllocated Data/Time : {data_time}\nRate / Price        : \u20A6{price}\nStatus              : {status}\n\n----------------------------------------\n* Enter login details on the browser page.\n* Timer starts upon first login.\n* Unused time is non-refundable.\n========================================",
     logo_url: ""
   };
   const stmts = Object.entries(defs).map(([k, v]) => db.prepare("INSERT OR IGNORE INTO settings(key,value) VALUES(?1,?2)").bind(k, v));
@@ -501,7 +501,7 @@ async function startTrial(env, db, b) {
   const plan = await one(db, "SELECT * FROM plans WHERE plan_id=?1 AND active=1", String(S.trial_plan_id || ""));
   if (!plan) return err("trial_disabled", "The free-trial plan is not configured or was deactivated (fix in admin \u2192 Branding/Plans). Pick a plan below to get connected.");
   const mac = normMac(b.identifier || b.mac || "");
-  if (!mac) return err("invalid_identifier", "The free trial must be started from the WiFi login page on your device - this page was not served by the hotspot, so we cannot see the device address. Connect to the CessproNet WiFi and open the login page again.");
+  if (!mac) return err("invalid_identifier", "The free trial must be started from the WiFi login page on your device - this page was not served by the hotspot, so we cannot see the device address. Connect to the Cesspronet WiFi and open the login page again.");
   const ng = normPhoneNg(b.phone);
   if (!ng) return err("invalid_phone", "'" + String(b.phone || "").trim() + "' is not a valid Nigerian phone number. Use the form 08031234567 - your number keeps the trial (and later plans) tied to you.");
   const local = "0" + ng.slice(3);
@@ -618,7 +618,7 @@ async function actRequestAccountSms(db, env, b) {
   const bank = String(s.bank_details || "").trim().replace(/\s+/g, " ");
   if (!bank) return err("bank_not_set", "The operator has not published bank details yet, so there is nothing to send. Pay online or contact support.");
   const tpl = s.sms_bank_template || "{site} bank transfer details: {bank_details} Quote your order ID when paying. Support: {support}";
-  const msg = tpl.replace(/\{bank_details\}/gi, bank).replace(/\{site\}/gi, s.site_name || "CessproNet WiFi").replace(/\{support\}/gi, s.support_phone || s.site_name || "");
+  const msg = tpl.replace(/\{bank_details\}/gi, bank).replace(/\{site\}/gi, s.site_name || "Cesspronet").replace(/\{support\}/gi, s.support_phone || s.site_name || "");
   const r = await sendSms(db, env, phone, msg, "bankreq");
   await run(db, "INSERT INTO otp(email,code_hash,expires_at,attempts,sends,sent_at) VALUES(?1,'',0,0,?2,?3) ON CONFLICT(email) DO UPDATE SET sends=sends+1,sent_at=?3", key, row ? row.sends + 1 : 1, nowMs());
   if (!r.ok) return err(r.error, r.message);
@@ -632,9 +632,9 @@ async function actSendOtp(db, env, b) {
   const email = String(b.email || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: true }); // do not leak the admin list
   const row = await one(db, "SELECT * FROM otp WHERE email=?1", email);
-  if (row && row.sends >= 10 && nowMs() - row.sent_at < 15 * 60e3) return err("too_many_attempts", "Too many sign-in codes requested for this email (limit 10 per 15 minutes). Wait and try again.");
+  if (row && row.sends >= 5 && nowMs() - row.sent_at < 15 * 60e3) return err("too_many_attempts", "Too many sign-in codes requested for this email (limit 5 per 15 minutes). Wait and try again.");
   if (!adminEmails(env).includes(email)) return json({ ok: true });
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, "0");
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
   await run(db, "INSERT INTO otp(email,code_hash,expires_at,attempts,sends,sent_at) VALUES(?1,?2,?3,0,?4,?5) ON CONFLICT(email) DO UPDATE SET code_hash=?2,expires_at=?3,attempts=0,sends=sends+1,sent_at=?5",
     email, await sha256(env.OTP_SALT + "|" + email + "|" + code), nowMs() + 5 * 60e3, row ? row.sends + 1 : 1, nowMs());
   await deliverOtp(env, email, code);
@@ -642,10 +642,10 @@ async function actSendOtp(db, env, b) {
 }
 
 async function deliverOtp(env, email, code) {
-  const msg = "CessproNet admin sign-in code: " + code + " (valid 5 minutes)";
+  const msg = "Cesspronet admin sign-in code: " + code + " (valid 5 minutes)";
   if (env.RESEND_API_KEY) {
     try {
-      await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: env.MAIL_FROM || "noreply@", to: [email], subject: "CessproNet admin code " + code, text: msg }) });
+      await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: env.MAIL_FROM || "noreply@", to: [email], subject: "Cesspronet admin code " + code, text: msg }) });
       return;
     } catch (e) { /* fall through */ }
   }
@@ -782,7 +782,7 @@ async function actAdminWifiSet(db, env, b, who) {
 
 async function actAdminTestSms(db, env, b, who) {  const phone = String(b.phone || "");
   const s = await getSettings(db);
-  const r = await sendSms(db, env, phone, (s.site_name || "CessproNet WiFi") + ": test SMS - your SMS token works.", "test");
+  const r = await sendSms(db, env, phone, (s.site_name || "Cesspronet") + ": test SMS - your SMS token works.", "test");
   await audit(db, who, "testSms", phone + " -> " + (r.ok ? "ok" : r.error));
   return r.ok ? json({ ok: true }) : err(r.error, r.message);
 }
@@ -1058,7 +1058,7 @@ async function routerSync(db, env0, req) {
   // 4. build RSC
   const missingEarly = [...desired.keys()].filter(n => !haveU.has(n));
   const apiBase = env.PUBLIC_ORIGIN || "https://cesspro-wifi.cesspronet-wifi.workers.dev";
-  const out = ["# CessproNet sync generated " + t + " (router " + (rep.version || "?") + ") - do not edit",
+  const out = ["# Cesspronet sync generated " + t + " (router " + (rep.version || "?") + ") - do not edit",
     "# self-update: version-gated - only pushed when the router's script reports an older S version"];
   const beaconRaw = (m) => '/tool fetch url="' + apiBase + '/router/diag?token=' + env.ROUTER_TOKEN + '&m=' + m + '" http-method=post http-data="b" output=none as-value';
   const beacon = (m) => ':do { ' + beaconRaw(m) + ' } on-error={ }';
@@ -1281,7 +1281,7 @@ async function actSaveLodge(db, env, b, who) {
 }
 
 // ---------------------------------------------------------------- router
-const ACCT_LIB = { json, err, one, run, q, sha256, randHex, safeEq, adminEmails, audit, nowMs, nowIso, notify };
+const ACCT_LIB = { json, err, one, run, q, sha256, randHex, safeEq, adminEmails, audit, nowMs, nowIso, notify, sendSms };
 const app = {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -1349,7 +1349,7 @@ const app = {
         const api = env.PUBLIC_ORIGIN || "https://cesspro-wifi.cesspronet-wifi.workers.dev";
         const host = new URL(api).host;
         const rsc = [
-          "# CessproNet clean-slate installer v3 - generated " + nowIso(),
+          "# Cesspronet clean-slate installer v3 - generated " + nowIso(),
           "# 1) remove any previous sx objects",
           '/system scheduler remove [find where name="sx-sync"]',
           '/system script remove [find where name="sx-config"]',
@@ -1417,10 +1417,12 @@ const app = {
           if (action === "requestAccountSms") return await actRequestAccountSms(env.DB, env, b);
           if (action === "registerVoucherPhone") return await actRegisterVoucherPhone(env.DB, b);
           if (action === "registerDevicePhone") return await actRegisterDevicePhone(env.DB, b);
+          if ((action === "sendOtp" || action === "verifyOtp") && limited(req, "adminotp", 12, 60000)) return err("too_many_attempts", "Too many attempts. Wait a minute and try again.", 429);
           if (action === "sendOtp") return await actSendOtp(env.DB, env, b);
           if (action === "verifyOtp") return await actVerifyOtp(env.DB, env, b);
           // admin
           if (/^admin|^update|^bulk|^revoke|^make|^save/.test(action)) {
+            { const og = req.headers.get("origin"); if (og && og !== url.origin && og !== String(env.PUBLIC_ORIGIN || "")) return err("forbidden", "Admin actions are only accepted from the admin page itself.", 403); }
             const who = await authAdmin(env.DB, env, b.token);
             if (!who) return err("unauthorized", "Your admin session is missing or expired. Sign in again with your email and code.");
             switch (action) {
@@ -1450,6 +1452,8 @@ const app = {
               case "saveLodge": return await actSaveLodge(env.DB, env, b, who);
               case "adminCustomers": return await adminCustomers(ACCT_LIB, env.DB, b);
               case "adminCustomerOp": return await adminCustomerOp(ACCT_LIB, env.DB, b, who);
+              case "adminChanges": return await adminChanges(ACCT_LIB, env.DB, b);
+              case "adminChangeDecide": return await adminChangeDecide(ACCT_LIB, env.DB, b, who);
             }
             return err("unknown_action", "Unknown admin action '" + action + "'. Hard-refresh the admin page (Ctrl+Shift+R) - it may be an old cached version.");
           }
