@@ -45,9 +45,9 @@ function checkVoucher(){var c=String(q("#oid").value||"").trim().toUpperCase();i
   if(!r.ok){show(r.error==="not_found"?"Voucher not found":"Could not check this voucher",r.message||"Check the PIN exactly as printed on your slip.","err");return}
   var ch=chip(r.status,r.active_now);show("Voucher "+r.code,ch[1],r.active_now?"ok":r.status==="new"?"ok":r.status==="deleted"||r.status==="expired"?"err":"warn");
   var box=q("#vh");box.hidden=false;box.textContent="";
-  var h=document.createElement("div");h.innerHTML="<h2>"+ch[0]+" &nbsp;"+(r.plan||"")+"</h2>";box.appendChild(h);
+  var vfmt=function(x){var m=/^\s*(\d+)\s*([hdwm])\s*$/i.exec(x||"");if(!m)return String(x||"");var n=+m[1],w={h:"hour",d:"day",w:"week",m:"month"}[m[2].toLowerCase()];return n+" "+w+(n>1?"s":"")};var h=document.createElement("div");h.innerHTML="<h2>"+ch[0]+" &nbsp;"+(r.plan||"")+"</h2>";box.appendChild(h);
   var meta=document.createElement("p");meta.className="muted";
-  meta.innerHTML="Plan: <b>"+(r.plan||"-")+"</b>"+(r.validity?" &middot; "+r.validity:"")+(r.price!=null?" &middot; \u20A6"+r.price:"")+"<br>Created: "+fmt(r.created_at)+"<br>First login: "+fmt(r.used_at)+"<br>"+(r.status==="new"?"Not used yet.":(r.expires_at?"Valid until: "+fmt(r.expires_at):"No expiry set."));
+  meta.innerHTML="Plan: <b>"+(r.plan||"-")+"</b>"+(r.validity?" &middot; "+vfmt(r.validity):"")+(r.price!=null?" &middot; \u20A6"+r.price:"")+"<br>Created: "+fmt(r.created_at)+"<br>First login: "+fmt(r.used_at)+"<br>"+(r.status==="new"?"Not used yet.":(r.expires_at?"Valid until: "+fmt(r.expires_at):"No expiry set."));
   box.appendChild(meta);
   if(r.devices&&r.devices.length){var hh=document.createElement("h2");hh.textContent="Usage history (devices)";box.appendChild(hh);
    var t=document.createElement("table");

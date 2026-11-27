@@ -1,5 +1,5 @@
 /**
- * CessproNet accounts: one sign-in for customers and admins, separate accounts per role.
+ * Cesspronet accounts: one sign-in for customers and admins, separate accounts per role.
  *
  *  - Customers sign up on /signin.html with email + password, buy plans and see their codes on /account.html.
  *  - Admins use the SAME page. Their email must be listed in the ADMIN_EMAILS secret; that is what makes
@@ -217,8 +217,8 @@ async function forgotPassword(lib, db, env, b) {
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
   await lib.run(db, "INSERT INTO otp(email,code_hash,expires_at,attempts,sends,sent_at) VALUES(?1,?2,?3,0,1,?4) ON CONFLICT(email) DO UPDATE SET code_hash=?2,expires_at=?3,attempts=0,sent_at=?4",
     key, await lib.sha256((env.OTP_SALT || "dev") + "|reset|" + email + "|" + code), lib.nowMs() + CODE_TTL_MS, lib.nowMs());
-  const text = "Your CessproNet " + (admin ? "staff " : "") + "code is " + code + ". It works for 15 minutes. If you did not ask for it, ignore this message.";
-  if (!((env.RESEND_API_KEY && env.MAIL_FROM) ? await sendMail(lib, env, email, "Your CessproNet code " + code, text) : false)) {
+  const text = "Your Cesspronet " + (admin ? "staff " : "") + "code is " + code + ". It works for 15 minutes. If you did not ask for it, ignore this message.";
+  if (!((env.RESEND_API_KEY && env.MAIL_FROM) ? await sendMail(lib, env, email, "Your Cesspronet code " + code, text) : false)) {
     // staff fallback: same channels the old admin sign-in used (Telegram, then the Worker log)
     if (!admin && u && u.phone && typeof lib.sendSms === "function") { try { await lib.sendSms(db, env, u.phone, text, "reset"); } catch (e) {} } if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) await lib.notify(env, (admin ? "" : "Customer " + ((u && u.name) || "") + " " + ((u && u.phone) || "") + " - ") + email + " - " + text); else console.log("[CODE] " + email + " -> " + code);
   }

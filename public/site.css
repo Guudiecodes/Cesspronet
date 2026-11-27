@@ -1,5 +1,5 @@
 @font-face{font-family:"Inter";src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
-/* ============ CessproNet design system (v3) ============
+/* ============ Cesspronet design system (v3) ============
    Deep navy surfaces, one electric-blue accent, emerald for success. Logo colours are NOT touched (--navy + white mark). */
 :root{--bg:#070c19;--bg2:#0a1124;--surf:#0f172c;--surf2:#141e38;--ink:#f5f7fd;--mut:#9aa7c4;--blue:#4f8cff;--blue2:#7aa7ff;--navy:#1d3a8a;--line:#1e2947;--card:#0f172c;--ok:#34d399;--err:#fb7185;--warn:#fbbf24;--r:14px;--h:50px;--sh:0 10px 30px -12px rgba(0,0,0,.6)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -99,3 +99,8 @@ select{color-scheme:dark}
  body.hasmt{padding-bottom:72px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto;transition:none!important}}
+/* cess-plan-card v1 */
+.pc.sel{border-color:var(--blue);box-shadow:0 0 0 2px rgba(79,140,255,.45),var(--sh);background:linear-gradient(180deg,rgba(79,140,255,.18),var(--surf))}
+.pc button.btn{border:1px solid #2a3860;font-family:inherit}.pc button.btn:not(.g){border-color:var(--blue)}
+.plans .pc{padding:20px}.plans .pc h3{font-size:1.05rem}
+@media(max-width:720px){.plans .pc{padding:16px}.plans .pc .pr{font-size:1.6rem}}

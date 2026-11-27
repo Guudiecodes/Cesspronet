@@ -53,3 +53,8 @@ summary{cursor:pointer;color:var(--mut);padding:8px 0;text-align:center}
 .sg>summary{list-style:none;cursor:pointer;text-align:center;font-weight:600;color:var(--ink)}.sg>summary::-webkit-details-marker{display:none}.sg[open]>summary{margin-bottom:8px}.sg .tabs{margin-top:6px}
 #ov{align-items:flex-end;padding:0}#ov .card{max-width:480px;border-radius:26px 26px 0 0;animation:up .28s cubic-bezier(.2,.8,.2,1)}#ov .card:before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.2);margin:0 auto 14px}@keyframes up{from{transform:translateY(40px);opacity:0}}
 #idtabs,#dev-box{display:none}.lnk{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:.88rem;padding:8px;margin:2px 0}
+/* cess-plan-card v1 */
+.plan .pn{color:var(--ink);font-weight:700;font-size:1rem}.plan .pdy{margin-top:2px}
+.plan .pf{list-style:none;padding:0;margin:10px 0 0;text-align:left}
+.plan .pf li{color:var(--ink);font-size:.84rem;padding:5px 0 5px 20px;position:relative;border-top:1px solid var(--line)}
+.plan .pf li:before{content:"";position:absolute;left:2px;top:10px;width:9px;height:5px;border-left:2px solid var(--ok);border-bottom:2px solid var(--ok);transform:rotate(-45deg)}

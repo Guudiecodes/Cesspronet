@@ -26,7 +26,7 @@ function msg(t,c){view.textContent="";view.append(el("div",{className:"pay"},el(
 function showCode(r){wr(null);view.textContent="";document.getElementById("ttl").textContent="Payment received";document.getElementById("sub").textContent=r.plan+(r.validity?" \u00B7 valid "+r.validity:"");
  view.append(el("div",{className:"card"},el("p",{className:"mut"},"Your code. Save it now: copy it or take a screenshot."),el("div",{id:"code"},r.code),
   el("button",{className:"go",on:{click:function(){try{navigator.clipboard.writeText(r.code);this.textContent="Copied"}catch(e){}}}},"Copy code"),
-  el("p",{className:"mut"},"Connect to the WiFi and enter this code on the login page. It switches on within about 30 seconds of payment.")))}
+  el("p",{className:"mut"},"Connect to "+(r.router?"the WiFi at "+r.router:"the WiFi")+" and enter this code on the login page. It switches on within about 30 seconds of payment.")))}
 function claim(ref,tries){tries=tries||0;msg("Confirming your payment\u2026");
  post({action:"claimStockCode",reference:ref}).then(function(r){
   if(r.ok)return showCode(r);
@@ -45,7 +45,7 @@ function pay(){if(!READY)return msg2("Buying is unavailable at the moment.");if(
 function msg2(t){var m=document.getElementById("m2");if(m){m.textContent=t;m.className="err"}}
 function home(){view.textContent="";var p=rd();
  if(!READY)view.append(el("div",{className:"notice",role:"status"},el("p",{},"Buying plans is unavailable at the moment. Online payment will open as soon as the administrator switches it on. You can already see every plan below.")));
- var list=el("div",{className:"plans"});plans.forEach(function(x){list.append(el("button",{className:"plan"+(pick&&pick.plan_id===x.plan_id?" on":""),disabled:!x.in_stock||!READY,on:{click:function(){pick=x;home()}}},el("span",{},SX.name(x.name),el("small",{},[x.validity?SX.valid(x.validity):"",x.rate_limit?"up to "+SX.speed(x.rate_limit):"",x.in_stock?"":"sold out"].filter(Boolean).join(" \u00B7 "))),el("b",{},money(x.price))))});
+ var list=el("div",{className:"plans"}),bestB=SX.bestPlan(plans.filter(function(x){return x.in_stock}));plans.forEach(function(x){list.append(SX.planNode(x,{best:x===bestB,sel:!!(pick&&pick.plan_id===x.plan_id),soldout:!x.in_stock,off:!READY,onPick:function(){pick=x;home()}}))});
  view.append(list,el("div",{className:"pay"},el("div",{className:"card"},el("input",{id:"em",type:"email",placeholder:"Email (for your receipt)",autocomplete:"email",value:EM||(SX.user()||{}).email||""}),el("input",{id:"ph",type:"tel",placeholder:"Phone (optional)",autocomplete:"tel",value:PH||(SX.user()||{}).phone||""}),
   el("button",{className:"go",id:"pb",disabled:!READY,on:{click:pay}},!READY?"Unavailable at the moment":pick?(SX.isIn()?"Pay "+money(pick.price)+" with Paystack":"Sign in to pay "+money(pick.price)):"Choose a plan"),el("p",{id:"m2",className:"mut"},""))));
  if(p&&p.ref)view.querySelector(".pay").append(el("button",{className:"alt",on:{click:function(){claim(p.ref,0)}}},"I have paid, get my code"))}

@@ -16,6 +16,16 @@ SX.pickLodge=function(host,ls,onPick){if(!host||ls.length<2)return;var cur=SX.lo
  host.hidden=false;host.innerHTML='<label for="lgs">Your lodge</label><select id="lgs">'+ls.map(function(x){return'<option value="'+String(x.id).replace(/[<>&"]/g,"")+'"'+(x.id===cur?" selected":"")+'>'+String(x.name).replace(/[<>&"]/g,"")+'</option>'}).join("")+'</select>';
  document.getElementById("lgs").onchange=function(){SX.setLodge(this.value);if(onPick)onPick(this.value)}};
 
+/* cess-plan-card v1 */
+/* one plan card, used by the plans page, home, buy page and checkout so a plan always reads the same */
+SX.days=function(v){var m=/(\d+)\s*([hdwm])/i.exec(v||"");if(!m)return 0;var n=+m[1],u=m[2].toLowerCase();return n*(u==="h"?1/24:u==="w"?7:u==="m"?30:1)};
+SX.bestPlan=function(l){if(l.length<2)return null;var b=null,bv=1e9;l.forEach(function(p){var x=SX.days(p.validity);if(x&&p.price/x<bv){bv=p.price/x;b=p}});return b};
+SX.planFacts=function(p){return[SX.valid(p.validity)+" of access","Up to "+SX.speed(p.rate_limit),SX.devices(p.shared_users)]};
+SX.perDay=function(p){var x=SX.days(p.validity);return x>=1?"about \u20A6"+Math.round(p.price/x)+" per day":"valid for "+SX.valid(p.validity)};
+SX.planCard=function(p,o){o=o||{};var e=function(n){return String(n==null?"":n).replace(/[<>&"']/g,"")};
+ return '<div class="c pc'+(o.best?" best":"")+(o.sel?" sel":"")+(o.soldout?" out":"")+'">'+(o.best?'<i class="bdg">Best value</i>':"")+'<h3>'+e(SX.name(p.name))+'</h3><div class="pr">'+SX.money(p.price)+'</div><div class="pd">'+SX.perDay(p)+'</div><ul>'+SX.planFacts(p).map(function(f){return"<li>"+f+"</li>"}).join("")+'</ul>'+(o.action||"")+'</div>'};
+SX.planNode=function(p,o){o=o||{};var d=document.createElement("div"),act=o.soldout?'<span class="btn off" aria-disabled="true">Sold out</span>':(o.off?'<span class="btn off" aria-disabled="true">Unavailable</span>':'<button type="button" class="btn'+(o.sel?"":" g")+'">'+(o.sel?"Selected":"Choose plan")+'</button>');
+ d.innerHTML=SX.planCard(p,{best:o.best,sel:o.sel,soldout:o.soldout,action:act});var n=d.firstChild;if(!o.off&&!o.soldout&&o.onPick){n.style.cursor="pointer";n.onclick=o.onPick}return n};
 /* Plans renderer shared by home + plans pages. Always lists every active plan; when online payment is not ready it shows a notice and disables buying. Never cached. */
 SX.renderPlans=function(el,max){
  var h=function(n){return String(n==null?"":n).replace(/[<>&"']/g,"")};
@@ -32,9 +42,9 @@ SX.renderPlans=function(el,max){
   if(!l.length){el.innerHTML="<p>Plans are being set up. Please check back shortly or call support.</p>";return}
   var b=null,bv=1e9;if(l.length>1)l.forEach(function(p){var x=dy(p.validity);if(x&&p.price/x<bv){bv=p.price/x;b=p}});
   var lodge=d.lodge||SX.lodge();
-  el.innerHTML=l.map(function(p){var x=dy(p.validity);
+  el.innerHTML=l.map(function(p){
    var act=ready?'<a class="btn" href="/checkout.html?plan='+encodeURIComponent(p.plan_id)+'&l='+encodeURIComponent(window.RL||"")+'&m='+encodeURIComponent(window.RM||"")+'&lodge='+encodeURIComponent(lodge)+'">Select plan</a>':'<span class="btn off" aria-disabled="true">Unavailable</span>';
-   return '<div class="c pc'+(p===b?" best":"")+'">'+(p===b?'<i class="bdg">Best value</i>':"")+'<h3>'+h(SX.name(p.name))+'</h3><div class="pr">'+SX.money(p.price)+'</div><div class="pd">'+(x>=1?"about \u20A6"+Math.round(p.price/x)+" per day":"valid for "+SX.valid(p.validity))+'</div><ul><li>'+SX.valid(p.validity)+' of access</li><li>Up to '+SX.speed(p.rate_limit)+'</li><li>'+SX.devices(p.shared_users)+'</li></ul>'+act+'</div>'}).join("")
+   return SX.planCard(p,{best:p===b,action:act})}).join("")
  }).catch(function(){if(!el.__sig)el.innerHTML="<p>Could not load plans. Check your connection and refresh.</p>"})};
 var I={wifi:"M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01",plans:"M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14",order:"M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",help:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"};
 SX.icon=function(k){return'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+I[k]+'"/></svg>'};

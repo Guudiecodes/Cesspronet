@@ -1,4 +1,4 @@
-/* CessproNet shield: deters casual inspection on customer pages (not admin). Deterrent only; real protection is server-side. */
+/* Cesspronet shield: deters casual inspection on customer pages (not admin). Deterrent only; real protection is server-side. */
 (function () {
   "use strict";
   var armed = false, locked = false;

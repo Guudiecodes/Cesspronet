@@ -1,4 +1,4 @@
-/* CessproNet account pages: sign in, create account, my account.
+/* Cesspronet account pages: sign in, create account, my account.
    Matches the site look: near-black navy, one blue accent, Inter (served from your own site when present). */
 :root{--bg:#070c19;--bg2:#0a1124;--ink:#f5f7fd;--mut:#9aa7c4;--line:rgba(255,255,255,.1);--card:rgba(15,23,44,.9);
 --blue:#4f8cff;--blue-ink:#ffffff;--ok:#5eead4;--err:#ff94a3;--warn:#fcd57a;--r:14px}

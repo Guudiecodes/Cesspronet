@@ -1,5 +1,5 @@
 /**
- * Router management for the admin panel (CessproNet / CessproNet WiFi).
+ * Router management for the admin panel (Cesspronet / Cesspronet WiFi).
  * Kept in its own module so it can be added without touching the proven sync code in worker.js.
  *
  * Admin API (token-checked by worker.js before it gets here):
@@ -45,7 +45,7 @@ export function buildSetupRsc(env, cfg) {
   const host = new URL(api).host;
   const walled = [host, ...BASE_WALLED, ...cfg.walled.filter(h => h !== host && !BASE_WALLED.includes(h))];
   const rsc = [
-          "# CessproNet clean-slate installer v3 - generated " + nowIso(),
+          "# Cesspronet clean-slate installer v3 - generated " + nowIso(),
           "# 1) remove any previous sx objects",
           '/system scheduler remove [find where name="sx-sync"]',
           '/system script remove [find where name="sx-config"]',

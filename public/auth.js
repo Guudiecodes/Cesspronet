@@ -1,4 +1,4 @@
-/* CessproNet shared sign-in helper (no dependencies).
+/* Cesspronet shared sign-in helper (no dependencies).
  * Include on any page with:  <script src="/auth.js"></script>
  *
  *  - Keeps the signed-in session in localStorage ("sx_session").

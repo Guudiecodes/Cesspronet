@@ -20,7 +20,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods
 const SX_VERSION = "12";
 // Bump PORTAL_GEN whenever any public/hotspot/* file changes: routers then delete and
 // re-download the portal pages once (verified by the PORTALSZ size beacon in rdiag).
-const PORTAL_GEN = "15";
+const PORTAL_GEN = "16";
 const PORTAL_FILES = ["login.html", "alogin.html", "error.html", "logout.html", "redirect.html", "status.html", "sx.css"];
 const VOUCHER_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAC_RE = /^([0-9a-fA-F]{2}[:\-]?){5}[0-9a-fA-F]{2}$/;
@@ -147,8 +147,8 @@ async function actStockPlans(db, lodge) {
   await ensureStock(db);
   await ensureLodges(db);
   const lid = await normLodge(db, lodge);
-  const rows = await q(db, "SELECT p.plan_id,p.name,p.price,p.validity,p.rate_limit,(SELECT COUNT(*) FROM code_stock s WHERE s.plan_id=p.plan_id AND s.status='available') n FROM plans p WHERE p.active=1 AND p.price>0 AND p.lodge_id=?1 ORDER BY p.price", lid);
-  return json({ ok: true, plans: rows.map(r => ({ plan_id: r.plan_id, name: r.name, price: r.price, validity: r.validity, rate_limit: r.rate_limit, in_stock: r.n > 0 })) });
+  const rows = await q(db, "SELECT p.plan_id,p.name,p.price,p.validity,p.rate_limit,p.shared_users,(SELECT COUNT(*) FROM code_stock s WHERE s.plan_id=p.plan_id AND s.status='available') n FROM plans p WHERE p.active=1 AND p.price>0 AND p.lodge_id=?1 ORDER BY p.price", lid);
+  return json({ ok: true, plans: rows.map(r => ({ plan_id: r.plan_id, name: r.name, price: r.price, validity: r.validity, rate_limit: r.rate_limit, shared_users: r.shared_users, in_stock: r.n > 0 })) });
 }
 
 async function actAdminStock(db) {
@@ -162,7 +162,7 @@ async function actAdminStock(db) {
 async function actAdminStockList(db, b) {
   await ensureStock(db);
   const st = ["available", "sold", "deleted"].includes(String(b.status)) ? String(b.status) : "available";
-  const codes = await q(db, "SELECT code,status,batch,created_at,sold_at FROM code_stock WHERE plan_id=?1 AND status=?2 ORDER BY created_at DESC, rowid DESC LIMIT 500", String(b.plan_id || ""), st);
+  const codes = await q(db, "SELECT code,status,batch,created_at,sold_at,router_id FROM code_stock WHERE plan_id=?1 AND status=?2 ORDER BY created_at DESC, rowid DESC LIMIT 500", String(b.plan_id || ""), st);
   return json({ ok: true, codes });
 }
 
@@ -181,9 +181,11 @@ async function actSaveStockCodes(db, env, b, who) {
   if (!codes.length) return err("invalid_codes", "No usable codes found. Use one code per line - letters, numbers, dot, dash or underscore, 3-64 characters." + (bad.length ? " Example rejected line: '" + bad[0].slice(0, 40) + "'." : ""));
   if (codes.length > 5000) return err("invalid_codes", "You sent " + codes.length + " codes. Load at most 5000 at a time and repeat for the rest.");
   const batch = "S" + nowIso().slice(0, 10).replace(/-/g, "") + "-" + randHex(2).toUpperCase();
+  const routerId = await pickRouterId(db, plan.lodge_id, b.router_id);
+  if (routerId === null) return err("invalid_router", "That router does not belong to this plan's lodge, or it is switched off.");
   let added = 0;
   for (let i = 0; i < codes.length; i += 80) {
-    const res = await db.batch(codes.slice(i, i + 80).map(c => db.prepare("INSERT OR IGNORE INTO code_stock(code,plan_id,status,batch,created_at) VALUES(?1,?2,'available',?3,?4)").bind(c, plan.plan_id, batch, nowIso())));
+    const res = await db.batch(codes.slice(i, i + 80).map(c => db.prepare("INSERT OR IGNORE INTO code_stock(code,plan_id,status,batch,created_at,router_id) VALUES(?1,?2,'available',?3,?4,?5)").bind(c, plan.plan_id, batch, nowIso(), routerId)));
     res.forEach(r => { added += (r.meta && r.meta.changes) || 0; });
   }
   await audit(db, who, "stockCodes", added + " x " + plan.plan_id + " batch " + batch);
@@ -207,8 +209,8 @@ async function deliverStock(db, env, ref) {
   ref = String(ref || "").trim();
   if (!/^[A-Za-z0-9._-]{6,64}$/.test(ref)) return err("payment_not_verified", "No valid payment reference was sent. Complete the payment first.");
   const shape = row => json({ ok: true, code: row.code, plan: row.name || row.plan_id, validity: row.validity || "", rate_limit: row.rate_limit || "" });
-  const done = await one(db, "SELECT s.code,s.plan_id,p.name,p.validity,p.rate_limit FROM code_stock s LEFT JOIN plans p ON p.plan_id=s.plan_id WHERE s.sale_ref=?1", ref);
-  if (done) return shape(done);
+  const done = await one(db, "SELECT s.code,s.plan_id,s.router_id,p.lodge_id,p.name,p.validity,p.rate_limit FROM code_stock s LEFT JOIN plans p ON p.plan_id=s.plan_id WHERE s.sale_ref=?1", ref);
+  if (done) return json({ ok: true, code: done.code, plan: done.name || done.plan_id, validity: done.validity || "", rate_limit: done.rate_limit || "", router: await routerLabel(db, done.lodge_id, done.router_id) });
   const gw = await getGateway(db, env, "paystack");
   if (!gw || !gw.enabled || !gw.secret_key) return err("gateway_disabled", "Online payment is not available right now.");
   let r; try { r = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(ref), { headers: { Authorization: "Bearer " + gw.secret_key } }).then(x => x.json()); } catch { return err("payment_not_verified", "Could not reach Paystack to confirm the payment. Wait a moment and check again."); }
@@ -222,8 +224,8 @@ async function deliverStock(db, env, ref) {
   const buyer = [d.customer && d.customer.email, d.metadata && d.metadata.phone].filter(Boolean).join(" ");
   let row;
   try {
-    row = await one(db, "UPDATE code_stock SET status='sold',sold_at=?1,sale_ref=?2,buyer=?3,amount=?4 WHERE code=(SELECT code FROM code_stock WHERE plan_id=?5 AND status='available' ORDER BY created_at, rowid LIMIT 1) RETURNING code", nowIso(), ref, buyer, Math.round((d.amount || 0) / 100), plan.plan_id);
-  } catch (e) { row = await one(db, "SELECT code FROM code_stock WHERE sale_ref=?1", ref); }   // a parallel call already gave this payment its code
+    row = await one(db, "UPDATE code_stock SET status='sold',sold_at=?1,sale_ref=?2,buyer=?3,amount=?4 WHERE code=(SELECT code FROM code_stock WHERE plan_id=?5 AND status='available' ORDER BY CASE WHEN router_id='' THEN 0 ELSE 1 END, created_at, rowid LIMIT 1) RETURNING code,router_id", nowIso(), ref, buyer, Math.round((d.amount || 0) / 100), plan.plan_id);
+  } catch (e) { row = await one(db, "SELECT code,router_id FROM code_stock WHERE sale_ref=?1", ref); }   // a parallel call already gave this payment its code
   if (!row) {
     notify(env, "\u26A0\uFE0F OUT OF STOCK: " + plan.name + " was paid (ref " + ref + ", \u20A6" + Math.round((d.amount || 0) / 100) + ") but no codes are left. Restock in admin \u2192 Code stock; the customer can check again with the same reference.");
     return err("out_of_stock", "Your payment was received but " + plan.name + " has no codes left right now. Keep this reference: " + ref + ". Come back to this page after the shop restocks, or contact support.");
@@ -232,13 +234,13 @@ async function deliverStock(db, env, ref) {
   // (about 25 s) creates it, so the admin never has to push anything. Unsold codes stay only in D1.
   try {
     await db.batch([
-      db.prepare("INSERT OR IGNORE INTO vouchers(code,plan_id,status,batch,created_at) VALUES(?1,?2,'new','STOCK-SALE',?3)").bind(row.code, plan.plan_id, nowIso()),
+      db.prepare("INSERT OR IGNORE INTO vouchers(code,plan_id,status,batch,created_at,router_id) VALUES(?1,?2,'new','STOCK-SALE',?3,?4)").bind(row.code, plan.plan_id, nowIso(), row.router_id || ""),
       db.prepare("INSERT INTO voucher_events(code,at,event,detail) VALUES(?1,?2,'created','stock sale ' || ?3)").bind(row.code, nowIso(), ref)
     ]);
   } catch (e) { await audit(db, "paystack", "provisionFailed", row.code + " " + String(e && e.message || e).slice(0, 120)); }
   await audit(db, "paystack", "stockSale", ref + " " + plan.plan_id + " " + row.code);
   notify(env, "\u{1F4B0} Code sold: " + plan.name + " \u20A6" + Math.round((d.amount || 0) / 100) + " (" + (buyer || "no contact") + ") ref " + ref);
-  return shape({ code: row.code, name: plan.name, validity: plan.validity, rate_limit: plan.rate_limit });
+  return json({ ok: true, code: row.code, plan: plan.name, validity: plan.validity || "", rate_limit: plan.rate_limit || "", router: await routerLabel(db, plan.lodge_id, row.router_id) });
 }
 
 // Gateway secrets: a Cloudflare secret (PAYSTACK_SECRET_KEY / FLUTTERWAVE_SECRET_KEY) always wins over anything saved in the database.
@@ -824,13 +826,15 @@ async function actMakeVouchers(db, env, b, who) {
   if (!Number.isFinite(n0) || n0 < 1 || n0 > 200 || n0 !== Math.floor(n0)) return err("invalid_count", "Enter how many vouchers to create: a whole number from 1 to 200 (you entered '" + String(b.count) + "').");
   const count = n0;
   const batch = "B" + nowIso().slice(0, 10).replace(/-/g, "") + "-" + randHex(2).toUpperCase();
+  const routerId = await pickRouterId(db, plan.lodge_id, b.router_id);
+  if (routerId === null) return err("invalid_router", "That router does not belong to this plan's lodge, or it is switched off.");
   const codes = [];
   for (let i = 0; i < count; i++) {
     let c = voucherCode(), guard = 0;
     while (await one(db, "SELECT 1 x FROM vouchers WHERE code=?1", c) && guard++ < 20) c = voucherCode();
     codes.push(c);
   }
-  const stmts = codes.map(c => db.prepare("INSERT INTO vouchers(code,plan_id,status,batch,created_at) VALUES(?1,?2,'new',?3,?4)").bind(c, plan.plan_id, batch, nowIso()));
+  const stmts = codes.map(c => db.prepare("INSERT INTO vouchers(code,plan_id,status,batch,created_at,router_id) VALUES(?1,?2,'new',?3,?4,?5)").bind(c, plan.plan_id, batch, nowIso(), routerId));
   codes.forEach(c => stmts.push(db.prepare("INSERT INTO voucher_events(code,at,event,detail) VALUES(?1,?2,'created',?3)").bind(c, nowIso(), batch)));
   await db.batch(stmts);
   await audit(db, who, "makeVouchers", count + " x " + plan.plan_id + " batch " + batch);
@@ -1030,11 +1034,11 @@ async function routerSync(db, env0, req) {
   const planById = {}; plans.forEach(p => planById[p.plan_id] = p);
 
   for (const v of await q(db, "SELECT * FROM vouchers WHERE status='new'")) {
-    if (!inLodge(v.plan_id)) continue;
+    if (!inLodge(v.plan_id) || (v.router_id && v.router_id !== ctx.rid)) continue;
     desired.set(v.code, { pw: v.code, plan: v.plan_id, expires: "", mac: null, src: "v:" + v.code });
   }
   for (const v of await q(db, "SELECT * FROM vouchers WHERE status='used'")) {
-    if (!inLodge(v.plan_id)) continue;
+    if (!inLodge(v.plan_id) || (v.router_id && v.router_id !== ctx.rid)) continue;
     if (haveU.has(v.code) && (!v.expires_at || v.expires_at > t)) desired.set(v.code, { pw: v.code, plan: v.plan_id, expires: v.expires_at || "", mac: null, src: "v:" + v.code });
   }
   for (const o of await q(db, "SELECT * FROM orders WHERE status IN ('approved','activated') ORDER BY created_at")) {
@@ -1136,7 +1140,7 @@ async function routerSync(db, env0, req) {
     if (!desired.has(name) && !name.startsWith("DIAG")) out.push(':do { /ip hotspot user remove [find where name="' + esc(name) + '"] } on-error={ }');
   }
   // whitelist -> hotspot ip-binding bypassed
-  const wl = ctx.main ? await q(db, "SELECT mac FROM whitelist") : [];   // whitelist belongs to the main router
+  const wl = ctx.id === DEFAULT_LODGE ? await q(db, "SELECT mac FROM whitelist") : [];   // whitelist belongs to the main router
   const wantB = new Set(wl.map(w => w.mac));
   for (const mac of wantB) if (!haveB.has(mac)) out.push(':do { /ip hotspot ip-binding add mac-address="' + mac + '" type=bypassed comment="sx" } on-error={ }');
   for (const mac of rep.bypass) if (!wantB.has(mac)) out.push(':do { /ip hotspot ip-binding remove [find where comment="sx" and mac-address="' + mac + '"] } on-error={ }');
@@ -1188,6 +1192,7 @@ async function ensureLodges(db) {
     await run(db, "INSERT OR IGNORE INTO lodges(id,name,support_phone,whatsapp_phone,bank_details,created_at) VALUES(?1,?2,'','','',?3)", DEFAULT_LODGE, String(s.site_name || "Main lodge").slice(0, 60), nowIso());
   }
   await ensureAccounts(db);
+  await ensureRouters(db);
   LODGE_READY = true;
 }
 async function normLodge(db, v) {
@@ -1199,20 +1204,94 @@ const rsGet = (db, key) => one(db, "SELECT value FROM router_state WHERE key=?1"
 const rsSet = (db, key, val) => run(db, "INSERT INTO router_state(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", key, val);
 
 // which router is calling? main = the ROUTER_TOKEN secret, otherwise a lodge's own token
+/* cess-routers v1 */
+// A lodge can have several routers. The first one (the lodge's own token, or ROUTER_TOKEN for the main lodge) is the
+// "primary" router and nothing changes for it. Extra routers live in the routers table, each with its own token and
+// its own state keys ("@lodge~routerid"). Every router of a lodge gets all of that lodge's plans, customers and codes,
+// so a code works on any of them. A code can optionally be tied to one router (router_id on code_stock / vouchers).
+async function ensureRouters(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS routers (id TEXT PRIMARY KEY, lodge_id TEXT NOT NULL, name TEXT NOT NULL, token TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_routers_lodge ON routers(lodge_id)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS code_stock (code TEXT PRIMARY KEY, plan_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'available', batch TEXT, created_at TEXT NOT NULL, sold_at TEXT, sale_ref TEXT, buyer TEXT, amount INTEGER)").run();
+  await addCol(db, "code_stock", "router_id", "TEXT NOT NULL DEFAULT ''");
+  await addCol(db, "vouchers", "router_id", "TEXT NOT NULL DEFAULT ''");
+}
+// "" = any router of the lodge, "primary" = the lodge's first router, otherwise an extra router of THAT lodge. null = invalid.
+async function pickRouterId(db, lodgeId, v) {
+  v = String(v == null ? "" : v).trim().toLowerCase();
+  if (!v || v === "all") return "";
+  if (v === "primary") return "primary";
+  await ensureLodges(db);
+  const r = await one(db, "SELECT 1 x FROM routers WHERE id=?1 AND lodge_id=?2 AND active=1", v, String(lodgeId || DEFAULT_LODGE));
+  return r ? v : null;
+}
+async function routerLabel(db, lodgeId, routerId) {
+  if (!routerId) return "";
+  const l = await one(db, "SELECT name FROM lodges WHERE id=?1", String(lodgeId || DEFAULT_LODGE));
+  let rn = "Main router";
+  if (routerId !== "primary") { const r = await one(db, "SELECT name FROM routers WHERE id=?1", routerId); rn = r ? r.name : ""; }
+  return [l && l.name, rn].filter(Boolean).join(" - ");
+}
+async function actSaveRouter(db, env, b, who) {
+  await ensureLodges(db);
+  const op = String(b.op || "save"), r = b.router || {};
+  const clean = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+  if (op === "add") {
+    const lodge = String(r.lodge_id || "").trim().toLowerCase();
+    if (!(await one(db, "SELECT 1 x FROM lodges WHERE id=?1", lodge))) return err("invalid_lodge", "That lodge does not exist.");
+    const name = clean(r.name, 40);
+    if (name.length < 2) return err("invalid_router", "Give the router a name (at least 2 characters), for example Block B.");
+    const n = (await one(db, "SELECT COUNT(*) c FROM routers WHERE lodge_id=?1", lodge)).c;
+    if (n >= 20) return err("invalid_router", "A lodge can have at most 20 extra routers.");
+    let rid = "r" + randHex(4);
+    for (let i = 0; i < 6 && await one(db, "SELECT 1 x FROM routers WHERE id=?1", rid); i++) rid = "r" + randHex(4);
+    await run(db, "INSERT INTO routers(id,lodge_id,name,token,active,created_at) VALUES(?1,?2,?3,?4,1,?5)", rid, lodge, name, randHex(24), nowIso());
+    await audit(db, who, "addRouter", lodge + "/" + rid + " " + name);
+    return json({ ok: true, id: rid });
+  }
+  const id = String(r.id || "").trim().toLowerCase();
+  const row = await one(db, "SELECT * FROM routers WHERE id=?1", id);
+  if (!row) return err("not_found", "That router does not exist. The first router of a lodge is managed from the lodge itself.");
+  if (op === "save") {
+    const name = r.name == null ? row.name : clean(r.name, 40);
+    if (name.length < 2) return err("invalid_router", "Give the router a name (at least 2 characters).");
+    const active = r.active == null ? row.active : (r.active ? 1 : 0);
+    await run(db, "UPDATE routers SET name=?1,active=?2 WHERE id=?3", name, active, id);
+    await audit(db, who, "saveRouter", row.lodge_id + "/" + id + " " + name + (active ? "" : " (off)"));
+    return json({ ok: true });
+  }
+  if (op === "regen") {
+    await run(db, "UPDATE routers SET token=?1 WHERE id=?2", randHex(24), id);
+    await audit(db, who, "routerNewToken", row.lodge_id + "/" + id);
+    return json({ ok: true });
+  }
+  if (op === "delete") {
+    await run(db, "DELETE FROM routers WHERE id=?1", id);
+    await run(db, "DELETE FROM router_state WHERE key LIKE ?1", "%@" + row.lodge_id + "~" + id);
+    await run(db, "UPDATE code_stock SET router_id='' WHERE router_id=?1", id);   // codes tied to it become usable on any router of the lodge
+    await run(db, "UPDATE vouchers SET router_id='' WHERE router_id=?1", id);
+    await audit(db, who, "deleteRouter", row.lodge_id + "/" + id + " " + row.name);
+    return json({ ok: true });
+  }
+  return err("bad_op", "Unsupported router operation '" + op + "'.");
+}
 async function resolveRouter(db, env, tok) {
   tok = String(tok || "");
   if (!tok) return null;
-  if (env.ROUTER_TOKEN && safeEq(tok, env.ROUTER_TOKEN)) return { id: DEFAULT_LODGE, main: true, sfx: "", token: env.ROUTER_TOKEN };
+  if (env.ROUTER_TOKEN && safeEq(tok, env.ROUTER_TOKEN)) return { id: DEFAULT_LODGE, main: true, sfx: "", token: env.ROUTER_TOKEN, rid: "primary" };
   await ensureLodges(db);
   for (const l of await q(db, "SELECT id,router_token FROM lodges WHERE active=1 AND router_token!=''")) {
-    if (safeEq(tok, l.router_token)) return { id: l.id, main: false, sfx: "@" + l.id, token: l.router_token };
+    if (safeEq(tok, l.router_token)) return { id: l.id, main: false, sfx: "@" + l.id, token: l.router_token, rid: "primary" };
+  }
+  for (const r of await q(db, "SELECT r.id,r.lodge_id,r.token FROM routers r JOIN lodges l ON l.id=r.lodge_id WHERE r.active=1 AND l.active=1")) {
+    if (safeEq(tok, r.token)) return { id: r.lodge_id, main: false, sfx: "@" + r.lodge_id + "~" + r.id, token: r.token, rid: r.id };
   }
   return null;
 }
 // plans that belong to the calling router (main also keeps plans that no longer exist, exactly as before)
 async function lodgePlanFilter(db, ctx) {
   await ensureLodges(db);
-  if (ctx.main) {
+  if (ctx.id === DEFAULT_LODGE) {
     const other = new Set((await q(db, "SELECT plan_id FROM plans WHERE lodge_id!='main'")).map(r => r.plan_id));
     return pid => !other.has(pid);
   }
@@ -1224,19 +1303,31 @@ async function lodgeOverview(db, env) {
   await ensureLodges(db);
   await ensureStock(db);
   const base = String(env.PUBLIC_ORIGIN || "").replace(/\/+$/, "");
-  const out = [];
-  for (const l of await q(db, "SELECT * FROM lodges ORDER BY sort,created_at")) {
-    const sfx = l.id === DEFAULT_LODGE ? "" : "@" + l.id;
+  const cmd = tok => tok && base ? '/tool fetch url="' + base + "/router/setup?token=" + tok + '" dst-path=sxboot.rsc; /import file-name=sxboot.rsc' : "";
+  const live = async sfx => {
     const ls = await rsGet(db, "last_seen" + sfx), last = ls ? +ls.value : 0;
     let sessions = 0; try { sessions = (JSON.parse((await rsGet(db, "active_sessions" + sfx))?.value || "[]") || []).length; } catch { sessions = 0; }
+    return { last, sessions, online: !!(last && nowMs() - last < 180e3), last_seen: last ? new Date(last).toISOString() : null };
+  };
+  const extra = await q(db, "SELECT * FROM routers ORDER BY created_at, id");
+  const out = [];
+  for (const l of await q(db, "SELECT * FROM lodges ORDER BY sort,created_at")) {
+    const stockFor = async rid => (await one(db, "SELECT COUNT(*) c FROM code_stock s JOIN plans p ON p.plan_id=s.plan_id WHERE p.lodge_id=?1 AND s.status='available' AND (s.router_id='' OR s.router_id=?2)", l.id, rid)).c;
     const stock = (await one(db, "SELECT COUNT(*) c FROM code_stock s JOIN plans p ON p.plan_id=s.plan_id WHERE p.lodge_id=?1 AND s.status='available'", l.id)).c;
     const plans = (await one(db, "SELECT COUNT(*) c FROM plans WHERE lodge_id=?1", l.id)).c;
     const customers = (await one(db, "SELECT COUNT(*) c FROM users WHERE role='customer' AND lodge_id=?1", l.id)).c;
     const token = l.id === DEFAULT_LODGE ? env.ROUTER_TOKEN : l.router_token;
+    const p0 = await live(l.id === DEFAULT_LODGE ? "" : "@" + l.id);
+    const routers = [{ id: "primary", name: "Main router", primary: true, active: true, online: p0.online, last_seen: p0.last_seen, sessions: p0.sessions, stock: await stockFor("primary"), install_cmd: cmd(token) }];
+    let anyOnline = p0.online, sessions = p0.sessions, lastMax = p0.last;
+    for (const r of extra.filter(x => x.lodge_id === l.id)) {
+      const v = await live("@" + l.id + "~" + r.id);
+      routers.push({ id: r.id, name: r.name, primary: false, active: !!r.active, online: v.online, last_seen: v.last_seen, sessions: v.sessions, stock: await stockFor(r.id), install_cmd: cmd(r.token) });
+      if (r.active) { anyOnline = anyOnline || v.online; sessions += v.sessions; lastMax = Math.max(lastMax, v.last); }
+    }
     out.push({ id: l.id, name: l.name, address: l.address, support_phone: l.support_phone, whatsapp_phone: l.whatsapp_phone, bank_details: l.bank_details,
-      active: !!l.active, main: l.id === DEFAULT_LODGE, online: !!(last && nowMs() - last < 180e3), last_seen: last ? new Date(last).toISOString() : null,
-      sessions, stock, plans, customers,
-      install_cmd: token && base ? '/tool fetch url="' + base + "/router/setup?token=" + token + '" dst-path=sxboot.rsc; /import file-name=sxboot.rsc' : "" });
+      active: !!l.active, main: l.id === DEFAULT_LODGE, online: anyOnline, last_seen: lastMax ? new Date(lastMax).toISOString() : null,
+      sessions, stock, plans, customers, install_cmd: cmd(token), routers });
   }
   return out;
 }
@@ -1251,6 +1342,8 @@ async function actSaveLodge(db, env, b, who) {
     if (n) return err("bad_op", "This lodge still has " + n + " plan(s). Move or delete those plans first (Plans tab).");
     await run(db, "DELETE FROM lodges WHERE id=?1", id);
     await run(db, "DELETE FROM router_state WHERE key LIKE ?1", "%@" + id);
+    await run(db, "DELETE FROM router_state WHERE key LIKE ?1", "%@" + id + "~%");
+    await run(db, "DELETE FROM routers WHERE lodge_id=?1", id);
     await audit(db, who, "deleteLodge", id);
     return json({ ok: true });
   }
@@ -1450,6 +1543,7 @@ const app = {
               case "saveStockCodes": return await actSaveStockCodes(env.DB, env, b, who);
               case "updateStockCode": return await actUpdateStockCode(env.DB, b, who);
               case "saveLodge": return await actSaveLodge(env.DB, env, b, who);
+        case "saveRouter": return await actSaveRouter(env.DB, env, b, who);
               case "adminCustomers": return await adminCustomers(ACCT_LIB, env.DB, b);
               case "adminCustomerOp": return await adminCustomerOp(ACCT_LIB, env.DB, b, who);
               case "adminChanges": return await adminChanges(ACCT_LIB, env.DB, b);

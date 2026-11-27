@@ -4,11 +4,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070c19">
 <meta name="robots" content="noindex">
-<title>My account · CessproNet</title>
+<title>My account · Cesspronet</title>
 <link rel="stylesheet" href="/account.css">
 </head><body>
 <header class="sx-top">
-  <a class="sx-brand" href="/" aria-label="CessproNet home"><i>C</i><b>CESSPRO<span>NET</span></b></a>
+  <a class="sx-brand" href="/" aria-label="Cesspronet home"><i>C</i><b>CESSPRO<span>NET</span></b></a>
   <div><button class="btn alt sm" id="so" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Sign out</button></div>
 </header>
 <main class="sx-main wide">
@@ -31,6 +31,7 @@
   function el(t, a) { var e = document.createElement(t); a = a || {}; for (var k in a) { if (k === "on") for (var v in a.on) e.addEventListener(v, a.on[v]); else if (k === "html") e.innerHTML = a[k]; else if (k in e) e[k] = a[k]; else e.setAttribute(k, a[k]); }
     (function add(list) { for (var i = 0; i < list.length; i++) { var c = list[i]; if (c == null || c === false) continue; if (Array.isArray(c)) add(c); else e.append(c.nodeType ? c : document.createTextNode(c)); } })([].slice.call(arguments, 2)); return e; }
   function money(n) { return "\u20A6" + Number(n || 0).toLocaleString(); }
+  function vtxt(v) { var m = /^\s*(\d+)\s*([hdwm])\s*$/i.exec(v || ""); if (!m) return String(v || ""); var n = +m[1], w = { h: "hour", d: "day", w: "week", m: "month" }[m[2].toLowerCase()]; return n + " " + w + (n > 1 ? "s" : ""); }
   function when(s) { if (!s) return "-"; var d = new Date(s); return isNaN(d) ? String(s).slice(0, 10) : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) + ", " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
   var STATUS = { requested: ["Waiting for payment", "warn"], approved: ["Paid, connecting", "ok"], activated: ["Active", "ok"], rejected: ["Rejected", "err"], revoking: ["Ending", "warn"], revoked: ["Ended", "err"] };
   function sel(id) { ["tab-buys", "tab-prof", "tab-sec"].forEach(function (t) { $(t).setAttribute("aria-selected", t === id); }); }
@@ -60,7 +61,7 @@
         ul.append(el("li", { className: "item" },
           el("div", { className: "row" }, el("b", {}, c.plan || "Plan"), el("span", { className: "mut" }, when(c.sold_at))),
           el("div", { className: "code" }, c.code),
-          el("div", { className: "row" }, el("span", { className: "mut" }, [c.validity ? "Valid " + c.validity : "", c.amount ? money(c.amount) : ""].filter(Boolean).join(" \u00B7 ")), copyBtn(c.code)),
+          el("div", { className: "row" }, el("span", { className: "mut" }, [c.validity ? "Valid " + vtxt(c.validity) : "", c.amount ? money(c.amount) : ""].filter(Boolean).join(" \u00B7 ")), copyBtn(c.code)),
           el("p", { className: "hint" }, "Connect to the WiFi and enter this code on the sign-in page.")));
       });
       view.append(ul);

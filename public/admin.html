@@ -291,9 +291,9 @@ P.orders=function(){var setO=function(o,s){act("updateOrder",{order_id:o.order_i
 var SLIP_DEF="========================================\n        CESSPRONET DATA          \n      High-Speed Interne      \n========================================\nBatch:              {batch}\n\nVoucher Pin:        {pin}\n\nAllocated Data/Time : {data_time}\nRate / Price        : \u20A6{price}\nStatus              : {status}\n\n----------------------------------------\n* Enter login details on the browser page.\n* Timer starts upon first login.\n* Unused time is non-refundable.\n========================================";
 P.vouchers=function(){var plans=D.plans.filter(function(p){return p.active}),
  ps=sel(plans.map(function(p){return [p.plan_id,p.name+" — "+money(p.price)]}),plans[0]&&plans[0].plan_id),
- cnt=h("input",{type:"number",value:10,min:1,max:200}),outbox=h("div",{});
+ cnt=h("input",{type:"number",value:10,min:1,max:200}),rsel=routerPicker(ps,plans),outbox=h("div",{});
  var slipText=function(v){var plan=D.plans.filter(function(p){return p.plan_id===v.plan_id})[0];
-  var map={"{batch}":v.batch||"","{pin}":v.code,"{plan}":plan?plan.name:"","{validity}":plan?plan.validity:"","{rate}":plan?plan.rate_limit:"","{data_time}":(plan?plan.validity:"")+" \u00B7 "+(plan?plan.rate_limit:""),"{price}":plan?plan.price:"","{status}":v.status==="new"?"Active":(String(v.status).charAt(0).toUpperCase()+String(v.status).slice(1)),"{site}":D.settings.site_name||""};
+  var map={"{batch}":v.batch||"","{pin}":v.code,"{plan}":plan?plan.name:"","{validity}":plan?fmtValid(plan.validity):"","{rate}":plan?"Up to "+fmtSpeed(plan.rate_limit):"","{data_time}":(plan?fmtValid(plan.validity):"")+" \u00B7 "+(plan?"Up to "+fmtSpeed(plan.rate_limit):""),"{price}":plan?plan.price:"","{status}":v.status==="new"?"Active":(String(v.status).charAt(0).toUpperCase()+String(v.status).slice(1)),"{site}":D.settings.site_name||""};
   return String(D.settings.voucher_slip_template||SLIP_DEF).replace(/\{batch\}|\{pin\}|\{plan\}|\{validity\}|\{rate\}|\{data_time\}|\{price\}|\{status\}|\{site\}/g,function(m){return map[m]!=null?map[m]:m})};
  var showSlips=function(list,title,extra){outbox.textContent="";if(!list.length){flash("No vouchers match that filter",1);return}
   outbox.append(h("div",{className:"card"},h("h2",{},list.length+" slip(s) \u2014 "+title),
@@ -342,8 +342,8 @@ P.vouchers=function(){var plans=D.plans.filter(function(p){return p.active}),
  vfs.onchange=drawList;drawList();
  return h("div",{},
   h("div",{className:"card noprint"},h("h2",{},"Generate vouchers"),
-   h("label",{},"Plan",ps),h("label",{},"How many (1-200)",cnt),
-   btn("Generate",async function(){var r=await api("makeVouchers",{plan_id:ps.value,count:Number(cnt.value)});
+   h("label",{},"Plan",ps),h("label",{},"Which router will use these vouchers?",rsel),h("label",{},"How many (1-200)",cnt),
+   btn("Generate",async function(){var r=await api("makeVouchers",{plan_id:ps.value,router_id:rsel.value,count:Number(cnt.value)});
     if(!r.ok){flash(r.message||("Failed: "+r.error),1);return}made=r;flash("Generated "+r.codes.length);await load()},1)),
   outbox,
   h("div",{className:"card noprint"},h("h2",{},"Print slips for existing vouchers"),
@@ -365,6 +365,7 @@ function parseCodes(t){return String(t||"").split(/\r?\n/).map(function(l){retur
 P.stock=function(){var box=h("div",{},h("p",{className:"muted"},"Loading stock\u2026"));
  var draw=async function(){var r=await api("adminStock");if(!r.ok){box.textContent=r.message||"Could not load stock.";return}
   var ps=sel(r.plans.map(function(p){return[p.plan_id,p.name+" ("+money(p.price)+") \u00B7 "+(p.lodge_name||"Main")]}),r.plans[0]&&r.plans[0].plan_id),
+   rsel=routerPicker(ps,r.plans),
    ta=h("textarea",{rows:6,placeholder:"One code per line, or paste a CSV (first column is used)"}),
    fl=h("input",{type:"file",accept:".csv,.txt,text/csv,text/plain"}),
    out=h("div",{}),tot=r.plans.reduce(function(s,p){return s+p.available},0),sold=r.plans.reduce(function(s,p){return s+p.sold},0),
@@ -373,7 +374,7 @@ P.stock=function(){var box=h("div",{},h("p",{className:"muted"},"Loading stock\u
   var showList=async function(pid,st){var x=await api("adminStockList",{plan_id:pid,status:st});out.textContent="";
    if(!x.ok){flash(x.message||"Could not load codes",1);return}
    out.append(h("div",{className:"card"},h("h2",{},(st==="sold"?"Sold":"Available")+" codes: "+pid+" ("+x.codes.length+(x.codes.length===500?"+":"")+")"),
-    x.codes.length?table(["Code","Added","Sold","Batch",""],x.codes.map(function(c){return h("tr",{},h("td",{},c.code),h("td",{},String(c.created_at).slice(0,16).replace("T"," ")),h("td",{},String(c.sold_at||"-").slice(0,16).replace("T"," ")),h("td",{},c.batch||"-"),
+    x.codes.length?table(["Code","Router","Added","Sold","Batch",""],x.codes.map(function(c){return h("tr",{},h("td",{},c.code),h("td",{},routerName(c.router_id)),h("td",{},String(c.created_at).slice(0,16).replace("T"," ")),h("td",{},String(c.sold_at||"-").slice(0,16).replace("T"," ")),h("td",{},c.batch||"-"),
      h("td",{},c.status==="available"?btn("Delete",async function(){if(!confirm("Delete code "+c.code+" from stock?"))return;var d=await api("updateStockCode",{op:"delete",code:c.code});if(d.ok){flash("Deleted");draw()}else flash(d.message||"Failed",1)}):null))})):h("p",{className:"muted"},"Nothing here.")))};
   box.textContent="";
   box.append(
@@ -381,9 +382,9 @@ P.stock=function(){var box=h("div",{},h("p",{className:"muted"},"Loading stock\u
     h("div",{className:"kpi"},h("b",{},String(r.plans.filter(function(p){return p.available<5&&p.available+p.sold>0}).length)),h("span",{},"Plans running low (under 5)"))),
    h("div",{className:"card"},h("h2",{},"Add codes to a plan"),
     h("p",{className:"muted"},"Create the plan under Plans, then load its codes here at any time. A customer who pays gets one code from this stock and it is sent to that lodge\u2019s router automatically within about 30 seconds. Codes you upload stay in the cloud until they are sold, so there is nothing to sync."),
-    r.plans.length?h("div",{},h("label",{},"Plan",ps),h("label",{},"Paste codes",ta),h("label",{},"Or upload a CSV / TXT file",fl),
+    r.plans.length?h("div",{},h("label",{},"Plan",ps),h("label",{},"Which router will use these codes?",rsel),h("label",{},"Paste codes",ta),h("label",{},"Or upload a CSV / TXT file",fl),
      btn("Add codes",async function(){var cs=parseCodes(ta.value);if(!cs.length){flash("Paste or upload some codes first.",1);return}
-      var x=await api("saveStockCodes",{plan_id:ps.value,codes:cs});if(!x.ok){flash(x.message||"Failed",1);return}
+      var x=await api("saveStockCodes",{plan_id:ps.value,router_id:rsel.value,codes:cs});if(!x.ok){flash(x.message||"Failed",1);return}
       ta.value="";fl.value="";flash("Added "+x.added+" codes"+(x.skipped?", skipped "+x.skipped+" already loaded":"")+(x.invalid?", "+x.invalid+" invalid (e.g. "+x.invalid_sample[0]+")":""),x.added?0:1);draw()},1)):
      h("p",{className:"warn"},"No plans yet. Create a plan first on the Plans tab.")),
    h("div",{className:"card"},h("h2",{},"Stock by plan"),
@@ -401,7 +402,7 @@ P.plans=function(){var e=ed||{plan_id:"",name:"",price:"",validity:"1d",rate_lim
  return h("div",{},h("div",{className:"card"},h("h2",{},ed?"Edit plan":"New plan"),F("plan_id","Plan ID (letters, digits, underscore)"),F("name","Name"),h("label",{},"Lodge (the router that sells this plan)",f.lodge_id=sel((D.lodges||[]).map(function(l){return[l.id,l.name]}),e.lodge_id||"main")),F("price","Price (NGN)","number"),F("validity","Validity (for example 12h, 1d, 7d, 30d)"),F("rate_limit","Speed limit, upload/download (for example 2M/5M)"),F("shared_users","Devices allowed","number"),C("is_featured_on_login","Highlight on the login page"),C("active","Active"),
   h("p",{className:"muted"},"Every active plan now appears on the login page. Highlighted plans show first; the rest sit behind \u201CShow all plans\u201D."),
   btn("Save plan",function(){act("updatePlan",{op:"save",plan:{plan_id:f.plan_id.value.trim(),lodge_id:f.lodge_id.value,name:f.name.value.trim(),price:f.price.value,validity:f.validity.value.trim(),rate_limit:f.rate_limit.value.trim(),shared_users:f.shared_users.value,is_featured_on_login:f.is_featured_on_login.checked,active:f.active.checked}})},1),ed?btn("Cancel",function(){ed=null;render()}):null),
-  table(["Plan","Lodge","Price","Validity","Speed","Devices","Highlighted","Active",""],D.plans.map(function(p){return h("tr",{},h("td",{},p.name+" ("+p.plan_id+")"),h("td",{},lodgeName(p.lodge_id)),h("td",{},money(p.price)),h("td",{},p.validity),h("td",{},p.rate_limit),h("td",{},p.shared_users),h("td",{},p.is_featured_on_login?"Yes":"No"),h("td",{},p.active?"Yes":"No"),
+  table(["Plan","Lodge","Price","Validity","Speed","Devices","Highlighted","Active",""],D.plans.map(function(p){return h("tr",{},h("td",{},p.name+" ("+p.plan_id+")"),h("td",{},lodgeName(p.lodge_id)),h("td",{},money(p.price)),h("td",{},fmtValid(p.validity)),h("td",{},"Up to "+fmtSpeed(p.rate_limit)),h("td",{},fmtDev(p.shared_users)),h("td",{},p.is_featured_on_login?"Yes":"No"),h("td",{},p.active?"Yes":"No"),
    h("td",{},btn("Edit",function(){ed=p;render()}),btn("Delete",function(){if(confirm("Delete plan "+p.plan_id+"?"))act("updatePlan",{op:"delete",plan:{plan_id:p.plan_id}})})))})))};
 
 // ---------------- Payments ----------------
@@ -479,6 +480,29 @@ P.changes=function(){var box=h("div",{},h("p",{className:"muted"},"Loading reque
  draw();return box};
 
 // ---------------- Lodges ----------------
+/* cess-routers v1 */
+function fmtValid(v){var m=/^\s*(\d+)\s*([hdwm])\s*$/i.exec(v||"");if(!m)return String(v||"");var n=+m[1],w={h:"hour",d:"day",w:"week",m:"month"}[m[2].toLowerCase()];return n+" "+w+(n>1?"s":"")}
+function fmtSpeed(rl){var p=String(rl||"").split("/"),s=p[1]||p[0]||"",m=/^(\d+(?:\.\d+)?)\s*([kKmMgG])/.exec(s);if(!m)return s?s+"bps":"";return m[1]+" "+({k:"Kbps",m:"Mbps",g:"Gbps"})[m[2].toLowerCase()]}
+function fmtDev(n){n=+n||1;return n+(n>1?" devices":" device")}
+function routerName(id){if(!id)return"All routers";if(id==="primary")return"Main router";var n=id;(D.lodges||[]).forEach(function(l){(l.routers||[]).forEach(function(r){if(r.id===id)n=l.name+" - "+r.name})});return n}
+function routerChoices(lodgeId){var l=(D.lodges||[]).filter(function(x){return x.id===(lodgeId||"main")})[0],o=[["","All routers in this lodge (works on any of them)"]];(l&&l.routers||[]).forEach(function(r){o.push([r.id,r.name+(r.active?"":" (switched off)")+(r.online?"":" - offline")])});return o}
+function routerPicker(planSel,planList){var rs=h("select",{}),fill=function(){var p=planList.filter(function(x){return x.plan_id===planSel.value})[0];rs.textContent="";routerChoices(p&&p.lodge_id).forEach(function(o){rs.append(h("option",{value:o[0]},o[1]))})};planSel.addEventListener("change",fill);fill();return rs}
+function routersPanel(l){
+ var rs=l.routers||[],nm=h("input",{type:"text",placeholder:"New router name, e.g. Block B or 2nd floor",maxLength:40,style:"flex:1 1 200px;min-width:0"});
+ var cell="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)";
+ var rows=rs.map(function(r){
+  var st=!r.active?"Switched off":(r.online?"Online":(r.last_seen?"Offline":"Not connected yet")),cls=!r.active?"muted":(r.online?"ok":(r.last_seen?"err":"warn"));
+  var info=st+(r.last_seen?" \u00B7 seen "+String(r.last_seen).slice(11,16)+" UTC":"")+" \u00B7 "+r.sessions+" online \u00B7 "+r.stock+" codes";
+  var acts=[r.install_cmd?btn("Copy install command",function(){copy(r.install_cmd,"Install command copied. Paste it in this router\u2019s terminal (Winbox, New Terminal).")},1):null];
+  if(!r.primary){
+   acts.push(btn("Rename",function(){var n=prompt("Router name",r.name);if(n&&n.trim())act("saveRouter",{op:"save",router:{id:r.id,name:n.trim()}})}));
+   acts.push(btn(r.active?"Switch off":"Switch on",function(){act("saveRouter",{op:"save",router:{id:r.id,active:!r.active}})}));
+   acts.push(btn("New token",function(){if(confirm("Create a new token for "+r.name+"? It stops syncing until you run the new install command on it."))act("saveRouter",{op:"regen",router:{id:r.id}})}));
+   acts.push(btn("Delete",function(){if(confirm("Delete router "+r.name+"? Codes tied to it will work on any router of this lodge."))act("saveRouter",{op:"delete",router:{id:r.id}})}))}
+  return h("div",{style:cell},h("div",{},h("b",{},r.name+(r.primary?" (main)":"")),h("div",{className:cls},info)),h("div",{className:"bar"},acts.filter(Boolean)))});
+ return h("div",{},h("h3",{style:"margin:14px 0 4px"},"Routers in this lodge"),
+  h("p",{className:"muted"},"Every router in a lodge shares its plans, customers and codes, so a code works on any of them. To keep codes for one router only, pick it when you add codes under Code stock."),
+  rows,h("div",{style:"display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px"},nm,btn("Add router",function(){var n=nm.value.trim();if(n.length<2){flash("Give the router a name first",1);return}act("saveRouter",{op:"add",router:{lodge_id:l.id,name:n}})},1)))}
 function lodgeName(id){var l=(D.lodges||[]).filter(function(x){return x.id===(id||"main")})[0];return l?l.name:(id||"Main")}
 P.lodges=function(){var L=D.lodges||[],e=ed&&ed.__lodge?ed:null,f={};
  var F=function(k,lab,ph,ro){f[k]=h("input",{type:"text",value:e?(e[k]||""):"",placeholder:ph||"",disabled:!!ro});return h("label",{},lab,f[k])};
@@ -495,7 +519,7 @@ P.lodges=function(){var L=D.lodges||[],e=ed&&ed.__lodge?ed:null,f={};
   var link=location.origin+"/plans.html?lodge="+l.id;
   return h("div",{className:"card"},
    h("h2",{},l.name+(l.main?" (main)":"")+(l.active?"":" \u2014 switched off")),
-   h("p",{className:"muted"},(l.address?l.address+" \u00B7 ":"")+"ID: "+l.id),
+   h("p",{className:"muted"},(l.address?l.address+" \u00B7 ":"")+"ID: "+l.id),routersPanel(l),
    h("div",{className:"kpis"},
     h("div",{className:"kpi"},h("b",{},l.online?"Online":(l.last_seen?"Offline":"Not connected")),h("span",{},"Router"+(l.last_seen?" \u00B7 seen "+String(l.last_seen).slice(11,16)+" UTC":""))),
     h("div",{className:"kpi"},h("b",{},String(l.sessions)),h("span",{},"Online now")),

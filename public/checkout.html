@@ -9,7 +9,7 @@ Promise.all([fetch(SX.api("getSettings")).then(function(r){return r.json()}),fet
  (a[1].plans||[]).forEach(function(p){if(String(p.plan_id)===Q.get("plan"))cur=p});
  if(!cur){Z("#pn").textContent="Plan not found";Z("#pd").innerHTML='That plan is no longer available. <a href="/plans.html">See current plans</a>.';Z("#pay").hidden=Z("#sms").hidden=true;return}
  var sp=String(cur.rate_limit||"").split("/"),d=dy(cur.validity);Z("#pn").textContent=SX.name(cur.name);Z("#pp").textContent=SX.money(cur.price);Z("#pd").textContent=d>=1?"about \u20A6"+Math.round(cur.price/d)+" per day":"";
- Z("#pf").innerHTML="<li>"+SX.valid(cur.validity)+" of access</li><li>Up to "+SX.speed(cur.rate_limit)+"</li><li>"+SX.devices(cur.shared_users)+"</li>";
+ Z("#pf").innerHTML=SX.planFacts(cur).map(function(f){return"<li>"+f+"</li>"}).join("");
  var g=null;for(var k in GW)if(GW[k]&&GW[k].enabled&&GW[k].public_key){g=k;break}window.GWK=g;Z("#pay").hidden=!g;if(!g){var nt=document.createElement("div");nt.className="notice";nt.innerHTML="<p><b>Buying is unavailable at the moment.</b> Online payment will open as soon as the administrator switches it on.</p>";Z("#pay").parentNode.insertBefore(nt,Z("#pay"))}Z("#pay").textContent="Pay "+SX.money(cur.price)+" with Paystack"}).catch(function(){say("Could not load the plan. Check your connection and refresh.","err")});
 function order(sms){var ph=ng(Z("#ph").value);if(!/^0[789][01]\d{8}$/.test(ph)){say("Enter your full Nigerian phone number, e.g. 08031234567.","err");return Promise.resolve(null)}
  if(!Z("#nowifi").hidden){say("Open this page from the Cesspronet WiFi sign-in screen first.","err");return Promise.resolve(null)}

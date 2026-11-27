@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#04040d"><title>CessproNet WiFi</title><link rel="stylesheet" href="sx.css"></head><body><div class="hero" aria-hidden="true"><video id="hv" autoplay muted loop playsinline preload="metadata" poster="https://cesspro-wifi.cesspronet-wifi.workers.dev/media/hero.jpg"><source src="https://cesspro-wifi.cesspronet-wifi.workers.dev/media/hero.mp4" type="video/mp4"></video></div><script>(function(){var v=document.getElementById("hv");if(!v)return;var c=navigator.connection;if((c&&c.saveData)||matchMedia("(prefers-reduced-motion:reduce)").matches){v.remove();return}v.addEventListener("error",function(){v.remove()},true);var p=v.play&&v.play();if(p&&p.catch)p.catch(function(){})})()</script><main>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#04040d"><title>Cesspronet</title><link rel="stylesheet" href="sx.css"></head><body><div class="hero" aria-hidden="true"><video id="hv" autoplay muted loop playsinline preload="metadata" poster="https://cesspro-wifi.cesspronet-wifi.workers.dev/media/hero.jpg"><source src="https://cesspro-wifi.cesspronet-wifi.workers.dev/media/hero.mp4" type="video/mp4"></video></div><script>(function(){var v=document.getElementById("hv");if(!v)return;var c=navigator.connection;if((c&&c.saveData)||matchMedia("(prefers-reduced-motion:reduce)").matches){v.remove();return}v.addEventListener("error",function(){v.remove()},true);var p=v.play&&v.play();if(p&&p.catch)p.catch(function(){})})()</script><main>
 <div id="ad" hidden><a id="adl" target="_blank" rel="noopener"><img id="adi" alt=""></a></div>
 <header class="brand"><div class="logo"><img id="logo" alt="" hidden><svg id="mark" viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" d="M31 7H16C9.4 7 5 11.4 5 18v4c0 6.6 4.4 11 11 11h15v-7H17.5C15.5 26 14 24.5 14 22.5v-5C14 15.5 15.5 14 17.5 14H31z"/></svg></div><div class="wm">CESSPRO<i>NET</i></div><p class="tag">WiFi by Cesspro Technologies</p></header>
 <div class="card" id="pinready" hidden><b>Your code is ready</b><p class="muted" style="margin:.2rem 0 0">Enter your phone number below and tap Activate code.</p></div><p class="muted c" id="welcome">Sign in or buy a plan to get online.</p><ol class="hw"><li><b>1</b>Pick a plan</li><li><b>2</b>Pay</li><li><b>3</b>You're online</li></ol>
@@ -116,6 +116,12 @@ q("#pin").onsubmit=function(ev){var f=this,m=q("#vmsg");m.textContent="";
 qa("#idtabs button").forEach(function(b){b.onclick=function(){idmode=b.dataset.i;qa("#idtabs button").forEach(function(x){x.classList.toggle("on",x===b)});q("#dev-box").hidden=idmode!=="dev";q("#acct-box").hidden=idmode!=="acct"}});
 function speed(r){var p=String(r).split("/");return "↓"+(p[1]||"?")+" ↑"+(p[0]||"?")}
 
+function pcName(n){return String(n||"").replace(/(\d+(?:\.\d+)?)\s*(gb|mb|tb)\b/ig,function(_,a,u){return a+" "+u.toUpperCase()}).replace(/^./,function(c){return c.toUpperCase()})}
+function pcValid(v){var m=/^\s*(\d+)\s*([hdwm])\s*$/i.exec(v||"");if(!m)return String(v||"");var n=+m[1],w={h:"hour",d:"day",w:"week",m:"month"}[m[2].toLowerCase()];return n+" "+w+(n>1?"s":"")}
+function pcSpeed(rl){var p=String(rl||"").split("/"),s=p[1]||p[0]||"",m=/^(\d+(?:\.\d+)?)\s*([kKmMgG])/.exec(s);if(!m)return s?s+"bps":"";return m[1]+" "+({k:"Kbps",m:"Mbps",g:"Gbps"})[m[2].toLowerCase()]}
+function pcDev(n){n=+n||1;return n+(n>1?" devices":" device")}
+function pcFacts(p){return[pcValid(p.validity)+" of access","Up to "+pcSpeed(p.rate_limit),pcDev(p.shared_users)]}
+function pcPerDay(p){var x=days(p.validity);return x>=1?"about \u20A6"+Math.round(p.price/x)+" per day":"valid for "+pcValid(p.validity)}
 function days(v){var m=/(\d+)\s*([hdwm])/i.exec(v||"");if(!m)return 0;var n=+m[1],u=m[2].toLowerCase();return n*(u==="h"?1/24:u==="w"?7:u==="m"?30:1)}
 function bestPlan(l){if(l.length<2)return null;var b=null,v=1e9;l.forEach(function(p){var d=days(p.validity);if(d&&p.price/d<v){v=p.price/d;b=p}});return b}
 function drawPlans(){var box=q("#plans");box.textContent="";
@@ -123,8 +129,11 @@ function drawPlans(){var box=q("#plans");box.textContent="";
  var vis=showAll?list:list.filter(function(p){return p.is_featured_on_login});
  if(!vis.length)vis=list;
  if(!vis.length){box.innerHTML='<p class="muted">No plans listed. Contact support.</p>';return}
- var bestP=bestPlan(vis);vis.forEach(function(p){var b=document.createElement("button");b.className="card plan"+(p===bestP?" best":"");
-  [["b","\u20A6"+p.price],["span",p.name],["span",p.validity+" · "+speed(p.rate_limit)],["span",p.shared_users+" device"+(p.shared_users>1?"s":"")]].forEach(function(x){var e=document.createElement(x[0]);e.textContent=x[1];b.appendChild(e)});
+ var bestP=bestPlan(vis);vis.forEach(function(p){var b=document.createElement("button");b.type="button";b.className="card plan"+(p===bestP?" best":"");
+  var nm=document.createElement("span");nm.className="pn";nm.textContent=pcName(p.name);b.appendChild(nm);
+  var pr=document.createElement("b");pr.textContent="\u20A6"+Number(p.price||0).toLocaleString();b.appendChild(pr);
+  var pd=document.createElement("span");pd.className="pdy";pd.textContent=pcPerDay(p);b.appendChild(pd);
+  var ul=document.createElement("ul");ul.className="pf";pcFacts(p).forEach(function(f){var li=document.createElement("li");li.textContent=f;ul.appendChild(li)});b.appendChild(ul);
   if(p===bestP){var g=document.createElement("i");g.className="bdg";g.textContent="Best value";b.appendChild(g)}b.onclick=function(){openOrder(p)};box.appendChild(b)});
  var hidden=list.length-vis.length;q("#more").hidden=!(hidden>0||showAll);
  q("#showall").textContent=showAll?"Show fewer plans":("Show all plans ("+list.length+")");
@@ -166,14 +175,14 @@ var RS=(/[?&#]resume=([\w-]+)/.exec(QS)||[])[1],RU=(/[?&#]u=([^&#]+)/.exec(QS)||
   setTimeout(function(){var v=q("#vph");if(!v.value)v.focus()},300)}})();
 
 q("#acctlink").onclick=function(){var t=idmode==="dev"?"acct":"dev";q('#idtabs button[data-i="'+t+'"]').click();this.textContent=t==="acct"?"Use this device instead":"Use a phone-number account instead"};
-qa("form.t").forEach(function(f){f.addEventListener("submit",function(e){if(f.action.indexOf("$(")!==-1){e.preventDefault();e.stopImmediatePropagation();alert("Preview only. Sign-in works when you are connected to the CessproNet WiFi.")}},true)});
+qa("form.t").forEach(function(f){f.addEventListener("submit",function(e){if(f.action.indexOf("$(")!==-1){e.preventDefault();e.stopImmediatePropagation();alert("Preview only. Sign-in works when you are connected to the Cesspronet WiFi.")}},true)});
 function liveGw(){for(var k in GW)if(GW[k]&&GW[k].enabled&&GW[k].public_key)return k;return null}
 function openOrder(p){cur=p;q("#mt").textContent=p.name+" - \u20A6"+p.price;
  q("#ms").textContent=p.validity+", "+speed(p.rate_limit)+", "+p.shared_users+" device(s)";
  q("#oid").value=MAC;q("#apw").value="";q("#omsg").textContent="";
  q("#done").hidden=true;q("#go").hidden=false;q("#paynow").hidden=!liveGw();q("#paynow").textContent="Pay \u20A6"+p.price;q("#ov").hidden=false}
 q("#tgo").onclick=function(){var m=q("#tmsg");m.textContent="";
- if(MAC.indexOf("$(")!==-1){m.className="err";m.textContent="Start the trial from the WiFi login page on your device: connect to the CessproNet WiFi and the page will open by itself.";return}
+ if(MAC.indexOf("$(")!==-1){m.className="err";m.textContent="Start the trial from the WiFi login page on your device: connect to the Cesspronet WiFi and the page will open by itself.";return}
  var ph=q("#tph").value.trim(),d=ph.replace(/\D/g,"");
  if(d.length===13&&d.startsWith("234"))ph="0"+d.slice(3);else if(d.length===10&&/^[89]/.test(d))ph="0"+d;
  if(!/^0[789][01]\d{8}$/.test(ph)){m.className="err";m.textContent="Enter your full Nigerian phone number, e.g. 08031234567 - it keeps the trial tied to you.";return}
@@ -243,7 +252,7 @@ q("#paynow").onclick=function(){var gw=liveGw(),m=q("#omsg");if(!gw)return;
   else if(gw==="flutterwave"){
    loadJs("https://checkout.flutterwave.com/v3.js").then(function(){
      FlutterwaveCheckout({public_key:GW.flutterwave.public_key,tx_ref:ref,amount:cur.price,currency:"NGN",
-     customer:{email:em,phonenumber:ph,name:r.identifier},customizations:{title:"CessproNet WiFi",description:cur.name},
+     customer:{email:em,phonenumber:ph,name:r.identifier},customizations:{title:"Cesspronet",description:cur.name},
      callback:function(){settle()},onclose:function(){}}) 
    }).catch(function(){m.className="err";m.textContent="Payment script blocked on this network. Use bank transfer."})}
   else{m.className="err";m.textContent="This gateway is not supported yet. Use bank transfer."}
