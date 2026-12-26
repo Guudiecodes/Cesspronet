@@ -1380,6 +1380,27 @@ const app = {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const path = url.pathname.replace(/\/+$/, "") || "/";
+  /* cess-lock v1 */
+  // SITE LOCK. Set the secret SITE_LOCK to close the whole site; delete it to open it again (no deploy needed).
+  //   SITE_LOCK=1    every page and API answers 503; router sync and payment webhooks keep working (they need a token or signature)
+  //   SITE_LOCK=all  those are closed too
+  // Optional SITE_LOCK_KEY (12+ characters): open /__unlock?k=KEY once in a browser to keep using the site yourself while it is closed.
+  {
+    const lock = String(env.SITE_LOCK || "").trim();
+    if (lock && !/^(0|off|false|no)$/i.test(lock)) {
+      const machine = path.startsWith("/router/") || path.startsWith("/webhooks/");
+      let pass = machine && !/^all$/i.test(lock);
+      const key = String(env.SITE_LOCK_KEY || "");
+      if (!pass && key.length >= 12) {
+        const proof = await sha256("sxlock|" + key);
+        if (path === "/__unlock" && safeEq(String(url.searchParams.get("k") || ""), key))
+          return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": "sxlock=" + proof + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800", "Cache-Control": "no-store" } });
+        const m = /(?:^|;\s*)sxlock=([0-9a-f]{64})/.exec(req.headers.get("Cookie") || "");
+        if (m && safeEq(m[1], proof)) pass = true;
+      }
+      if (!pass) return new Response("Temporarily unavailable.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "3600", "X-Robots-Tag": "noindex, nofollow" } });
+    }
+  }
 
     try {
       if (path === "/webhooks/paystack" && req.method === "POST") return await handlePaystackWebhook(env.DB, env, req);
